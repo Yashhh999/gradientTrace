@@ -577,7 +577,8 @@ def main(argv=None) -> int:
         )
         LOG.info("model + artifacts pushed to https://huggingface.co/%s", hub_id)
 
-    LOG.info("slice                   n      auroc   tpr@1%%fpr")
+    # no args are passed, so logging would not collapse %% and the header read tpr@1%%fpr
+    LOG.info("slice n auroc tpr@1%fpr")
     for name, metrics in report.items():
         overall = metrics.get("overall", {})
         LOG.info(

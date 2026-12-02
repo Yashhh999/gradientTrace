@@ -10,6 +10,8 @@ can run them:
 * gate     - the report scored every row of the frozen gate, none missing, none extra.
 * fixture  - the committed copy in ``tests/data`` still matches the saved report.
 * quoted   - the numbers AGENTS.md quotes are the numbers in the report.
+* cut    - the fixed-threshold helper behind ``tpr_at_cut``, checked against a
+  planted case whose answer is arithmetic rather than a recorded run.
 * replay   - (slow; needs torch, the release weights and the saved fusion) re-score the frozen
              gate and require the recorded AUROC back.
 
@@ -156,6 +158,43 @@ def test_recorded_numbers_are_the_documented_ones():
         assert abs(got - want) <= 5e-5, f"{label}: report has {got:.4f}, AGENTS.md quotes {want}"
 
 
+def test_at_operating_point_cuts_where_the_policy_says():
+    '''The report prints two different 1%-FPR numbers; this planted case tells them apart.
+
+    Lifted from the cell because importing it would need a model and a token. The values are
+    hand-checkable: at 0.5 one of two humans fires and both AI rows do, at 0.85 half the AI
+    rows do, and at 0.05 everything fires.
+    '''
+    import numpy as np
+
+    cell = ROOT / "colab" / "external_gate.py"
+    tree = ast.parse(cell.read_text(encoding="utf-8"))
+    node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "at_operating_point")
+    namespace = {"np": np}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), str(cell), "exec"), namespace)
+    cut = namespace["at_operating_point"]
+
+    y = [0, 0, 1, 1]
+    p = [0.10, 0.60, 0.80, 0.90]  # 0.60 is above 0.5 on purpose: it is the borderline human
+    got = cut(y, p, 0.5)
+    assert got["threshold"] == 0.5
+    assert abs(got["fpr"] - 0.5) < 1e-12, got  # one of two humans is over the line
+    assert abs(got["tpr"] - 1.0) < 1e-12, got
+
+    high = cut(y, p, 0.85)
+    assert abs(high["fpr"] - 0.0) < 1e-12, high
+    assert abs(high["tpr"] - 0.5) < 1e-12, high
+
+    low = cut(y, p, 0.05)
+    assert abs(low["fpr"] - 1.0) < 1e-12, low
+    assert abs(low["tpr"] - 1.0) < 1e-12, low
+
+    # A cut above every score is the only way to empty the AI side here, and the helper must
+    # report 0.0 rather than NaN behind an if: a NaN would silently poison a report.
+    none = cut(y, p, 1.1)
+    assert none["fpr"] == 0.0 and none["tpr"] == 0.0, none
+
+
 def replay():
     """Re-score the frozen gate with the shipped fusion and compare it to the report."""
     import numpy as np
@@ -204,6 +243,7 @@ def main(argv=None):
         test_report_counts_match_the_frozen_gate,
         test_fixture_matches_report,
         test_recorded_numbers_are_the_documented_ones,
+    test_at_operating_point_cuts_where_the_policy_says,
     ]
     if args.replay:
         tests.append(replay)

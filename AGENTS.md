@@ -1110,8 +1110,14 @@ gates, the four 150k gates, and each diagnosis — is in `CHANGELOG.md`.
 # pipeline sanity (network-free, ~40 steps)
 python -m gradienttrace.train --config configs/base.yaml --smoke --max-steps 40
 
-# local tests / CI equivalent
-python -m compileall -q gradienttrace colab tests && python tests/test_metrics.py
+# local tests / CI equivalent (each script is standalone; all five must pass)
+python -m compileall -q gradienttrace colab tests
+python tests/test_metrics.py && python tests/test_hybrid.py && \
+  python tests/test_gate_report.py && python tests/test_paraphrase_slice.py
+# not network-free: needs torch, and test_hybrid_inference needs the saved fusion
+python tests/test_hybrid_inference.py
+# optional, slow: re-scores the frozen gate against the recorded report (~7 min CPU)
+python tests/test_gate_report.py --replay
 
 # standalone eval of a checkpoint
 python -m gradienttrace.evaluate --model runs/gradientTrace --config configs/base.yaml

@@ -413,14 +413,17 @@ The acceptance test. It builds a **frozen** matched dataset and scores any detec
   every model is scored on identical text.
 - Metrics per genre and pooled: AUROC, TPR at a human-calibrated 1% FPR (headline), TPR/FPR at
   0.5, pairwise accuracy, length-matched AUROC, length buckets.
-- Two different thresholds hide behind "TPR@1%", so the report prints both and they are not
-  interchangeable. `tpr_at_fixed_1pct_fpr` picks the threshold *inside the slice* that puts 1% of
-  that slice humans over the line, then counts AI rows above it: the best point the slice’s own
-  population could pick, so a small slice flatters it. `tpr_at_cut` (new,
-  `at_operating_point`) cuts at the *deployed* threshold - the pooled human 1%-FPR quantile
-  frozen when the fusion was fitted - and is the deployable number. When the two disagree,
-  `tpr_at_cut` is what a user experiences. The top-level `gate_sample_ids` list makes a report’s row
-  population auditable, which is what `tests/test_gate_report.py` checks.
+- Two numbers hide behind "TPR at 1% FPR" and the report prints both, so they are never
+  interchanged. `tpr@1%` (`at_1pct_fpr`) lets *each slice* pick its own cut
+  from its own labels, then counts AI above it: the best point that slice's own AI population could
+  reach, so a small or lucky slice flatters it. `tpr_at_cut` applies **one** threshold to
+  every slice - the one the artifact actually ships. For a fused run that is the fusion
+  threshold calibrated on the bank hold-out humans; for the bare detector, which ships no
+  calibrated cut, it is this run's pooled human 1%-FPR quantile. The report records which one in
+  `operating_threshold` / `operating_threshold_source`, and the gap between
+  `tpr@1%` and `tpr@cut` is exactly what the per-slice optimum was buying. When the
+  two disagree, `tpr_at_cut` is what a user meets. The top-level `gate_sample_ids` list makes a
+  report row population auditable, which is what `tests/test_gate_report.py` checks.
 
 To gate a new model: set `MODEL_ID` and `MODEL_LABEL`, keep `GATE_NAME="external_gate_v1"`,
 `REGENERATE=False`, `PUSH=True`. Do not regenerate the dataset between model comparisons.

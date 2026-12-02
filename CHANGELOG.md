@@ -47,6 +47,16 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   remote before changing it.
 - `.gitignore` now covers `hybrid_fusion_*/`: the fitted artifact is a 17 MB binary plus a JSON,
   and a stray `git add -A` would have committed it.
+- The gate report cut column duplicated the headline it was meant to qualify. It was
+  built from `at_operating_point` called at the threshold `at_threshold(y, p, 0.01)`
+  had just derived from the same slice, so it restated TPR@1% under a name that promised a
+  deployed cut, and on a fused run it ignored the calibrated threshold the artifact ships.
+  It now takes one threshold for every slice - the fusion threshold on a fused run, else this
+  run's pooled human 1%-FPR quantile - reports it as
+  `operating_threshold`/`operating_threshold_source`, and every slice is cut with that same
+  number. On a planted 60-row stub the reviews slice reads 0.200 in-slice against 0.267 at
+  the shared cut, which is the distance the column exists to show. A new test walks the
+  cell AST to keep the threshold shared, and a mutation back to the slice threshold fails it.
 - Tests: `tests/test_gate_report.py` (every cell parses, report shape, `0 < fpr <= 0.01`, row
   count against the frozen dataset, and the five headline numbers AGENTS.md 7.5 quotes, to 5e-5;
   `--record` rewrites the fixture, `--replay` re-scores for real) and

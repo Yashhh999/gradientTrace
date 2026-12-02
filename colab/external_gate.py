@@ -602,13 +602,38 @@ def genre_metrics(recs, ps):
         out["auroc"] = float(roc_auc_score(y, p))
         out["at_1pct_fpr"] = at_threshold(y, p, 0.01)
         out["at_5pct_fpr"] = at_threshold(y, p, 0.05)
-    # The number that survives a different AI population: cut where *these* humans are flagged
-    # 1% of the time, then count AI rows above that fixed threshold.
-    out["tpr_at_fixed_1pct_fpr"] = at_operating_point(y, p, out["at_1pct_fpr"]["threshold"])
     out.update(pair_metrics(recs, ps))
     out["length_buckets"] = bucket_metrics(recs, ps)
     return out
 
+
+slices = {
+    name: (
+        [r for r in records if r["genre"] == name],
+        [p for r, p in zip(records, probs) if r["genre"] == name],
+    )
+    for name in GENRES
+}
+slices["pooled"] = (records, list(probs))
+metrics = {name: genre_metrics(recs, ps) for name, (recs, ps) in slices.items()}
+
+# One deployed cut, shared by every slice: the score a user meets must not move because the
+# genre changed. A fused run cuts where the fusion was calibrated (the bank hold-out human
+# 1%-FPR quantile stored in fusion.json); the bare detector ships no calibrated cut, so this
+# run pooled human 1%-FPR quantile stands in for one and the report says so.
+_fusion = getattr(_scorer, "fusion", None)
+if _fusion is not None and _fusion.threshold is not None:
+    operating_threshold = float(_fusion.threshold)
+    threshold_source = "fusion"
+else:
+    _pooled_cut = metrics["pooled"].get("at_1pct_fpr") or {}
+    operating_threshold = float(_pooled_cut.get("threshold", 0.5))
+    threshold_source = "pooled-human-1pct"
+for name, (recs, ps) in slices.items():
+    y = np.array([int(r["label"]) for r in recs])
+    metrics[name]["tpr_at_cut"] = at_operating_point(
+        y, np.asarray(ps, dtype=float), operating_threshold
+    )
 
 report = {
     "model": MODEL_ID,
@@ -619,14 +644,11 @@ report = {
     "runtime": asdict(runtime),
     "n_rows": len(records),
     "missing_pairs": missing_pairs,
-    # The exact rows this report scored: a replay must reproduce the population, not just a count.
+    # The exact rows this report scored: a replay must reproduce the population, not a count.
     "gate_sample_ids": [rec["id"] for rec in records],
-    "metrics": {
-        **{name: genre_metrics([r for r in records if r["genre"] == name],
-                               [p for r, p in zip(records, probs) if r["genre"] == name])
-           for name in GENRES},
-        "pooled": genre_metrics(records, probs),
-    },
+    "operating_threshold": operating_threshold,
+    "operating_threshold_source": threshold_source,
+    "metrics": metrics,
 }
 report_path.write_text(json.dumps(report, indent=2, default=float), encoding="utf-8")
 
@@ -642,7 +664,7 @@ print(f"\n[gate] {'slice':10s} {'n_h':>5s} {'n_ai':>5s} {'auroc':>8s} {'tpr@1%':
       f" {'tpr@cut':>7s} {'fpr@0.5':>8s} {'pair':>6s} {'matched':>8s}", flush=True)
 for name, metrics in report["metrics"].items():
     t1 = (metrics.get("at_1pct_fpr") or {}).get("tpr")
-    t_cut = (metrics.get("tpr_at_fixed_1pct_fpr") or {}).get("tpr")
+    t_cut = (metrics.get("tpr_at_cut") or {}).get("tpr")
     print(
         f"[gate] {name:10s} {metrics['n_human']:5d} {metrics['n_ai']:5d}"
         f" {fmt4(metrics.get('auroc')):>8s} {fmt4(t1):>7s} {fmt4(t_cut):>7s}"
@@ -651,10 +673,10 @@ for name, metrics in report["metrics"].items():
         flush=True,
     )
 print(
-    "[gate] read TPR@cut first: AI caught by cutting where this slice's own humans are"
- " flagged 1% of the time. tpr@1% is the best operating point the slice's AI"
- " population picks for itself (the figure AGENTS.md 7.5 quotes); tpr@cut is the"
- " deployable one.",
+    f"[gate] tpr@cut is the deployed number: one fixed threshold {operating_threshold:.4f}"
+    f" from {threshold_source}, applied to every slice. tpr@1% is each slice picking"
+    " its own best cut from its own labels (AGENTS.md 7.5); the distance between the"
+    " two is what that per-slice optimum was buying.",
     flush=True,
 )
 

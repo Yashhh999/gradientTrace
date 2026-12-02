@@ -195,6 +195,36 @@ def test_at_operating_point_cuts_where_the_policy_says():
     assert none["fpr"] == 0.0 and none["tpr"] == 0.0, none
 
 
+def test_the_cut_is_one_shared_threshold():
+    '''The cut must be one number for every slice, not each slice rescoring itself.
+
+    A previous version stored a second column that recomputed at_operating_point at the
+    slice own 1%-FPR threshold, which is the same number at_1pct_fpr already held: a
+    column promising a deployable cut and delivering the in-slice optimum. This walks the
+    cell to make sure the threshold is computed once and applied everywhere.
+    '''
+    cell = ROOT / 'colab' / 'external_gate.py'
+    tree = ast.parse(cell.read_text(encoding='utf-8'))
+
+    calls = [
+        n for n in ast.walk(tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+        and n.func.id == 'at_operating_point'
+    ]
+    assert len(calls) == 1, f'at_operating_point is called {len(calls)} times'
+    args = calls[0].args
+    assert len(args) == 3, 'at_operating_point needs (y, p, threshold)'
+    assert isinstance(args[2], ast.Name) and args[2].id == 'operating_threshold', (
+        'the cut is not the shared operating_threshold: ' + ast.unparse(args[2])
+    )
+
+    source = cell.read_text(encoding='utf-8')
+    assert 'tpr_at_fixed_1pct_fpr' not in source, (
+        'the duplicate cut column is back; it only ever repeated at_1pct_fpr.tpr'
+    )
+    for key in ('operating_threshold', 'operating_threshold_source', 'tpr_at_cut'):
+        assert key in source, f'the report lost {key}'
+
 def replay():
     """Re-score the frozen gate with the shipped fusion and compare it to the report."""
     import numpy as np
@@ -244,6 +274,7 @@ def main(argv=None):
         test_fixture_matches_report,
         test_recorded_numbers_are_the_documented_ones,
     test_at_operating_point_cuts_where_the_policy_says,
+    test_the_cut_is_one_shared_threshold,
     ]
     if args.replay:
         tests.append(replay)

@@ -20,3 +20,7 @@ jobs:
         run: python tests/test_metrics.py
       - name: Hybrid feature and fold-safety tests
         run: python tests/test_hybrid.py
+      - name: Gate report contract tests (no model needed)
+        run: python tests/test_gate_report.py
+      - name: Paraphrase slice contract tests
+        run: python tests/test_paraphrase_slice.py

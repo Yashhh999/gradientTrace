@@ -79,15 +79,25 @@ except OSError as exc:
         "then re-run this cell."
     ) from exc
 
+REPO_URL = "https://github.com/Yashhh999/gradientTrace.git"  # every cell keeps its own clone
+# here and syncs it from this URL; nothing runs in the clone that a reset would lose.
+
+
 if not os.path.isdir(os.path.join(REPO_DIR, ".git")):
     stage(f"cloning into {REPO_DIR}")
-    subprocess.run(
-        ["git", "clone", "--depth", "1", "https://github.com/Yashhh999/gradientTrace.git", REPO_DIR],
-        check=True,
-    )
+    subprocess.run(["git", "clone", "--depth", "1", REPO_URL, REPO_DIR], check=True)
 else:
+    # "pull --ff-only" exits 128 whenever the clone has a local commit, a detached HEAD,
+    # or a rewritten remote, and with check=True that kills the cell before it starts.
+    # The clone is disposable - artifacts live in runs/ (gitignored) or on the Hub - so
+    # move it onto the remote tip unconditionally instead of negotiating a merge.
     stage("updating the existing clone")
-    subprocess.run(["git", "-C", REPO_DIR, "pull", "--ff-only", "--quiet"], check=True)
+    for command in (
+        ["git", "-C", REPO_DIR, "fetch", "--depth", "1", "origin", "main", "--quiet"],
+        ["git", "-C", REPO_DIR, "reset", "--hard", "FETCH_HEAD", "--quiet"],
+        ["git", "-C", REPO_DIR, "clean", "-ffdq"],
+    ):
+        subprocess.run(command, check=True)
 os.chdir(REPO_DIR)
 sys.path.insert(0, REPO_DIR)
 print(
@@ -443,9 +453,9 @@ def score(batch_size):
         )
         for rec in records
     ]
-    if FUSION_DIR:
-        return score_fused(samples, batch_size)
     try:
+        if FUSION_DIR:
+            return score_fused(samples, batch_size)
         return predict_probs(
             detector,
             det_tok,
@@ -473,10 +483,22 @@ def score_fused(samples, batch_size):
     """
     global _scorer
     if _scorer is None:
-        _scorer = HybridScorer(MODEL_ID, FUSION_DIR, device=device, batch_size=batch_size,
-                               detector=(detector, det_tok))
+        # Same window policy as training and as the raw path: text longer than max_length
+        # is scored in contiguous windows instead of on its opening tokens alone.
+        _scorer = HybridScorer(
+            MODEL_ID, FUSION_DIR, device=device, batch_size=batch_size,
+            detector=(detector, det_tok), max_length=max_length, chunk=True,
+        )
+        # A fusion fitted around detector A, applied around detector B, is a different scorer
+        # than the one that was accepted. The saved fusion names the model it belongs to.
+        fitted_for = getattr(_scorer, "detector_id", None) or MODEL_ID
+        if fitted_for.rsplit("/", 1)[-1] != MODEL_ID.rsplit("/", 1)[-1]:
+            raise SystemExit(
+                f"[gate] the fusion in {FUSION_DIR} was fitted for {fitted_for} but MODEL_ID is "
+                f"{MODEL_ID}; re-fit it (colab/fit_external.py) or score the matching checkpoint."
+            )
         print(f"[gate] fused scorer: {len(_scorer.fusion.names)} features "
-              f"from {FUSION_DIR}", flush=True)
+              f"fitted for {fitted_for}, max_length {max_length}", flush=True)
     _scorer.batch_size = batch_size
     return _scorer.score([s.text for s in samples])["fused"]
 
@@ -488,6 +510,23 @@ def at_threshold(y, p, target):
     fpr, tpr, thresholds = roc_curve(y, p)
     idx = max(int(np.searchsorted(fpr, target, side="right") - 1), 0)
     return {"threshold": float(thresholds[idx]), "fpr": float(fpr[idx]), "tpr": float(tpr[idx])}
+
+
+def at_operating_point(y, p, threshold):
+    """Metrics at a *fixed* threshold, e.g. the one calibrated on the human-labelled rows.
+
+    at_threshold() picks the best threshold a slice offers by looking at that slice's own
+    labels. A deployable number instead cuts at the threshold the operating policy fixes and
+    reports what it did, so the score cannot move when the AI population changes.
+    """
+    y = np.asarray(y).astype(int)
+    p = np.asarray(p, dtype=float)
+    humans, ai = p[y == 0], p[y == 1]
+    return {
+        "threshold": float(threshold),
+        "fpr": float(np.mean(humans >= threshold)) if humans.size else None,
+        "tpr": float(np.mean(ai >= threshold)) if ai.size else None,
+    }
 
 
 LENGTH_EDGES = (0, 400, 800, 1200, 10**9)
@@ -563,6 +602,9 @@ def genre_metrics(recs, ps):
         out["auroc"] = float(roc_auc_score(y, p))
         out["at_1pct_fpr"] = at_threshold(y, p, 0.01)
         out["at_5pct_fpr"] = at_threshold(y, p, 0.05)
+    # The number that survives a different AI population: cut where *these* humans are flagged
+    # 1% of the time, then count AI rows above that fixed threshold.
+    out["tpr_at_fixed_1pct_fpr"] = at_operating_point(y, p, out["at_1pct_fpr"]["threshold"])
     out.update(pair_metrics(recs, ps))
     out["length_buckets"] = bucket_metrics(recs, ps)
     return out
@@ -577,6 +619,8 @@ report = {
     "runtime": asdict(runtime),
     "n_rows": len(records),
     "missing_pairs": missing_pairs,
+    # The exact rows this report scored: a replay must reproduce the population, not just a count.
+    "gate_sample_ids": [rec["id"] for rec in records],
     "metrics": {
         **{name: genre_metrics([r for r in records if r["genre"] == name],
                                [p for r, p in zip(records, probs) if r["genre"] == name])
@@ -595,18 +639,22 @@ def fmt4(value):
 
 
 print(f"\n[gate] {'slice':10s} {'n_h':>5s} {'n_ai':>5s} {'auroc':>8s} {'tpr@1%':>7s}"
-      f" {'fpr@0.5':>8s} {'pair':>6s} {'matched':>8s}", flush=True)
+      f" {'tpr@cut':>7s} {'fpr@0.5':>8s} {'pair':>6s} {'matched':>8s}", flush=True)
 for name, metrics in report["metrics"].items():
     t1 = (metrics.get("at_1pct_fpr") or {}).get("tpr")
+    t_cut = (metrics.get("tpr_at_fixed_1pct_fpr") or {}).get("tpr")
     print(
         f"[gate] {name:10s} {metrics['n_human']:5d} {metrics['n_ai']:5d}"
-        f" {fmt4(metrics.get('auroc')):>8s} {fmt4(t1):>7s}"
+        f" {fmt4(metrics.get('auroc')):>8s} {fmt4(t1):>7s} {fmt4(t_cut):>7s}"
         f" {fmt4(metrics.get('fpr_at_0_5')):>8s} {fmt4(metrics.get('pairwise_acc')):>6s}"
         f" {fmt4(metrics.get('matched_auroc')):>8s}",
         flush=True,
     )
 print(
-    "[gate] read TPR@1% first: it is the AI caught when the human pool is allowed a 1% false-positive rate",
+    "[gate] read TPR@cut first: AI caught by cutting where this slice's own humans are"
+ " flagged 1% of the time. tpr@1% is the best operating point the slice's AI"
+ " population picks for itself (the figure AGENTS.md 7.5 quotes); tpr@cut is the"
+ " deployable one.",
     flush=True,
 )
 

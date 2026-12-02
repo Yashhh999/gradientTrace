@@ -24,6 +24,12 @@ class Runtime:
 
 
 def detect_runtime() -> Runtime:
+    # Probe order matters on TPU VMs. _native_tpu() recognises a TPU either from the
+    # accelerator API or from a TPU env var, so the env has to be populated *before* it
+    # runs; otherwise a VM whose torch_tpu cannot load looks like a plain CPU box (and the
+    # failure surfaces much later, in training, instead of here).
+    if _tpu_env():
+        os.environ.setdefault("PJRT_DEVICE", "TPU")
     tpu_name = _native_tpu()
     if tpu_name:
         return Runtime(

@@ -56,15 +56,25 @@ except OSError as exc:
         "then re-run this cell."
     ) from exc
 
+REPO_URL = "https://github.com/Yashhh999/gradientTrace.git"  # every cell keeps its own clone
+# here and syncs it from this URL; nothing runs in the clone that a reset would lose.
+
+
 if not os.path.isdir(os.path.join(REPO_DIR, ".git")):
     stage(f"cloning into {REPO_DIR}")
-    subprocess.run(
-        ["git", "clone", "--depth", "1", "https://github.com/Yashhh999/gradientTrace.git", REPO_DIR],
-        check=True,
-    )
+    subprocess.run(["git", "clone", "--depth", "1", REPO_URL, REPO_DIR], check=True)
 else:
+    # "pull --ff-only" exits 128 whenever the clone has a local commit, a detached HEAD,
+    # or a rewritten remote, and with check=True that kills the cell before it starts.
+    # The clone is disposable - artifacts live in runs/ (gitignored) or on the Hub - so
+    # move it onto the remote tip unconditionally instead of negotiating a merge.
     stage("updating the existing clone")
-    subprocess.run(["git", "-C", REPO_DIR, "pull", "--ff-only", "--quiet"], check=True)
+    for command in (
+        ["git", "-C", REPO_DIR, "fetch", "--depth", "1", "origin", "main", "--quiet"],
+        ["git", "-C", REPO_DIR, "reset", "--hard", "FETCH_HEAD", "--quiet"],
+        ["git", "-C", REPO_DIR, "clean", "-ffdq"],
+    ):
+        subprocess.run(command, check=True)
 os.chdir(REPO_DIR)
 sys.path.insert(0, REPO_DIR)
 print(

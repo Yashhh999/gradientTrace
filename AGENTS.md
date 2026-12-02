@@ -112,10 +112,14 @@ colab/
   fit_external.py     fit the shipped fusion on held-out slices only, so the gate cell can accept it
   build_raid.py       one-time RAID byte-range extractor -> Hub v2/raid_v2.jsonl
   build_news.py       paired clean-news builder -> Hub v2/news_pairs.jsonl (v2 local.jsonl)
+build_paraphrase.py paraphrase attack slice: rewrites the gate's AI rows with a second
+                    generator -> Hub $GATE_NAME_paraphrase.jsonl (see 7.11)
 data/example_local.jsonl  schema example for prompt-paired `local.jsonl`
 tests/test_metrics.py     metric unit tests
 tests/test_hybrid.py      stylometry + fold-safety tests (numpy/sklearn only)
 tests/test_hybrid_inference.py  embedding extraction and saved-fusion round trip (needs torch)
+tests/test_gate_report.py     gate report contract + the numbers docs quote; --replay rescoring
+tests/test_paraphrase_slice.py paraphrase builder contract: resume keys, no un-attacked rows
 .github/workflows/ci.yml  compileall + metric tests
 CHANGELOG.md    append-only dated run log (all pilot and 150k gates, diagnoses, dead ends)
 ```
@@ -409,6 +413,14 @@ The acceptance test. It builds a **frozen** matched dataset and scores any detec
   every model is scored on identical text.
 - Metrics per genre and pooled: AUROC, TPR at a human-calibrated 1% FPR (headline), TPR/FPR at
   0.5, pairwise accuracy, length-matched AUROC, length buckets.
+- Two different thresholds hide behind "TPR@1%", so the report prints both and they are not
+  interchangeable. `tpr_at_fixed_1pct_fpr` picks the threshold *inside the slice* that puts 1% of
+  that slice humans over the line, then counts AI rows above it: the best point the slice’s own
+  population could pick, so a small slice flatters it. `tpr_at_cut` (new,
+  `at_operating_point`) cuts at the *deployed* threshold - the pooled human 1%-FPR quantile
+  frozen when the fusion was fitted - and is the deployable number. When the two disagree,
+  `tpr_at_cut` is what a user experiences. The top-level `gate_sample_ids` list makes a report’s row
+  population auditable, which is what `tests/test_gate_report.py` checks.
 
 To gate a new model: set `MODEL_ID` and `MODEL_LABEL`, keep `GATE_NAME="external_gate_v1"`,
 `REGENERATE=False`, `PUSH=True`. Do not regenerate the dataset between model comparisons.
@@ -826,6 +838,44 @@ Recorded 2026-11-04, pooled TPR@1% FPR / news / reviews, with pooled AUROC:
   tested; the open checkpoints above are proxies. An API key turns this into a real market test.
 
 
+### 7.11 Paraphrase attack slice (`colab/build_paraphrase.py`)
+
+The adversarial half of the gate. Every AI row in `external_gate_v1` is rewritten by a *second*
+generator that no training run has seen, and the rewrite is published next to the frozen dataset as
+`$GATE_NAME_paraphrase.jsonl`. The human half is untouched, so the false-positive side of any
+comparison is the identical population and only the attack changes.
+
+What it is for: a detector can pass the frozen gate by keying on the generator habits. A paraphrase
+strips those habits while keeping the facts, so the drop from gate TPR to paraphrase TPR is a
+robustness floor ("catches the idea, not the model"). It is **not** a cleanliness test and its score
+is never reported as overall quality - it is reported beside the gate headline.
+
+How it runs (Kaggle T4 or Colab T4, Internet on, `HF_TOKEN` with write scope):
+
+1. Paste the whole file into one cell. `REGENERATE = False` restores the published slice from the Hub
+   first and then paraphrases only the rows it does not have, so a killed run resumes instead of
+   regenerating 400 rows and pushing duplicates.
+2. `PARA_MODEL` is `Qwen/Qwen2.5-3B-Instruct` - the gate’s own generator, which keeps the attack
+   comparable to the released numbers. A frontier paraphraser is a separate, stronger slice.
+3. Scoring it is a later step (7.5, `PARAPHRASE_NAME`): the paraphrase rows are scored against the
+   frozen human half and cut at the same pooled 1%-FPR threshold, so TPR is directly comparable.
+
+Traps, each of which produced a wrong number once:
+
+- **A failed rewrite is not a paraphrase.** The first version replaced a junk generation with the
+  original AI text under a `-para` id. An un-attacked row then counted as a caught attack, which
+  inflates robustness. Failed rows are now skipped and listed, and are retried on the next run.
+- **Truncation is a length signal.** A fixed 256-token cap cut long reviews in half, and every cut
+  row is shorter than its source. Length alone separates the classes, so the budget now scales with
+  the source (a rewrite may grow ~1.6x) and a capped generation is trimmed at a sentence end.
+- **Resume keys are the published ids** (`<id>-para`), not the gate ids. Keying on the gate id made
+  every rerun regenerate the entire slice.
+- Every published row carries `paraphrased: true` and `para_of`, so a downstream scorer can verify it is
+  looking at rewrites rather than at originals.
+
+The builder needs a GPU and cannot run on this machine (no CUDA). The contract tests
+(tests/test_paraphrase_slice.py) run without one.
+
 ---
 
 ## 8. Metrics and how to report them
@@ -875,6 +925,27 @@ model, `eval_report.json`, `data_manifest.json`, and a generated model card. Wit
 `checkpoint_strategy: checkpoint`, each save replaces `last-checkpoint/` (optimizer + scheduler
 state, ~4.4–5 GB per push).
 
+**The accepted fusion is not on the Hub.** `hybrid_fusion_external/` (`fusion.json` + a 17 MB
+`bank.npz`) is fitted locally by `colab/fit_external.py` and is gitignored, so the released
+-ext numbers (§7.5) cannot be reproduced by anyone who has not re-run that fit. A consumer of the
+model repo gets the bare detector and the higher FPR that comes with it. To make the headline
+reproducible, the fusion has to be published alongside the weights:
+
+```bash
+python - <<'PY'
+from huggingface_hub import HfApi
+api = HfApi()  # HF_TOKEN in the environment, write scope
+for name in ("fusion.json", "bank.npz"):
+    api.upload_file(
+        path_or_fileobj=f"hybrid_fusion_external/{name}",
+        path_in_repo=f"hybrid_fusion_external/{name}",
+        repo_id="Yashhh999/gradientTrace-v2-pilot",
+    )
+PY
+```
+
+Until that is done, treat every `-ext` number as "reproducible only from this checkout".
+
 ---
 
 ## 10. Debugging playbook
@@ -922,10 +993,30 @@ state, ~4.4–5 GB per push).
 
 ---
 
-## 11. Current status (2026-11-03)
+## 11. Current status (2026-12-02)
 
 Compact state of the work. The dated narrative behind every number here — all eleven pilot
 gates, the four 150k gates, and each diagnosis — is in `CHANGELOG.md`.
+
+- **Harness repair round (2026-12-02).** Audited the shipped code against what the docs
+  claimed and found seven defects that could each have produced a wrong published number. All
+  are fixed and covered by tests; none of the accepted gate numbers moved (verified by
+  re-scoring the news half bit-for-bit before and after).
+  1. `evaluate.py` had a *third* NaN-retry that called `model.encode`, which pools with the
+     model config instead of the caller `pooling` argument: a `--pooling mean` run silently
+     returned CLS vectors for exactly the rows that had overflowed. Removed; non-finite
+     logits after the fp32 retry now raise with the offending row index.
+  2. `HybridScorer` never passed `max_length`, so the fused gate scored long text on its
+     opening window while the raw path chunked it. It now takes `max_length`/`chunk`.
+  3. The fused gate path had no OOM halving retry (the raw path did). Both share one now.
+  4. `build_paraphrase.py` published un-attacked originals as paraphrases, capped every
+     rewrite at 256 tokens (a length confound), never restored from the Hub on resume, and
+     keyed resume on the gate id instead of the published `<id>-para` id. See 7.11.
+  5. `runtime.detect_runtime` set `PJRT_DEVICE` only after the native TPU probe had already
+     returned None, so a TPU VM reported `cpu`. The order is fixed and the failure is loud.
+  6. The four cells ran `git pull --ff-only`, which aborts (exit 128) on a shallow clone
+     whose branch moved - the normal state of a re-run cell. They now fetch + reset + clean.
+  7. `hybrid_fusion_*` was not gitignored, so a fitted 17 MB bank could be committed.
 
 - **Release model:** `Yashhh999/gradientTrace-v2-pilot` (ailow mix: 50k samples, 1 epoch, 607
   steps). Gate: news 0.9487 / TPR@1% 0.7925 / FPR@0.5 0.2475, human mean 0.2623; reviews
@@ -956,9 +1047,12 @@ gates, the four 150k gates, and each diagnosis — is in `CHANGELOG.md`.
   texts in windows (mean chunk logit, token-weighted mean pooled vector) — any embedding cache
   built before the change is pre-chunk. See §7.8.
 - **Open harness items:** removing the three mildly harmful stylometry features, the
-  abstain-on-disagreement flag as a product behaviour, mean-vs-CLS pooling for k-NN (deferred —
-  the shipped fusion has no vector columns, so there is no consumer for it), and a paraphrase
-  slice for the gate. None needs a pod except the paraphrase one. See CHANGELOG 2026-11-04.
+  abstain-on-disagreement flag as a product behaviour, and mean-vs-CLS pooling for k-NN
+  (deferred, see 7.8 - the shipped fusion has no vector columns, so there is no consumer for
+  it). The paraphrase slice now has a builder and contract tests (7.11) but has not been
+  generated on a GPU or scored against the gate, so no robustness number exists yet.
+  Publishing the accepted fusion to the Hub (see 9) is the one item that blocks outside
+  reproduction. See CHANGELOG 2026-11-04.
 
 - **Root cause of the gate failure (found 2026-10-31):** `yaful/MAGE` labels 1 = human and
   0 = machine, while the generic `hf:` adapter assumes 1 = AI. `hf:yaful/MAGE` therefore fed

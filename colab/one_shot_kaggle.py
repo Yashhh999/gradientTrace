@@ -102,16 +102,21 @@ except OSError as exc:
     ) from exc
 
 REPO_DIR = "/kaggle/working/gradientTrace"
+REPO_URL = "https://github.com/Yashhh999/gradientTrace.git"
+# "git pull --ff-only" exits 128 whenever this clone has a local commit, a detached HEAD,
+# or a rewritten remote, and with check=True that kills the cell before training starts.
+# runs/ is gitignored, so resetting the clone keeps every checkpoint this cell wrote.
 if not os.path.isdir(os.path.join(REPO_DIR, ".git")):
     if os.path.isdir(REPO_DIR):
         shutil.rmtree(REPO_DIR)
-    subprocess.run(
-        f"git clone --depth 1 https://github.com/Yashhh999/gradientTrace.git {REPO_DIR}",
-        shell=True,
-        check=True,
-    )
-else:  # keep runs/ so RESUME works within a session
-    subprocess.run(f"git -C {REPO_DIR} pull --ff-only", shell=True, check=True)
+    subprocess.run(["git", "clone", "--depth", "1", REPO_URL, REPO_DIR], check=True)
+else:  # keep runs/ so RESUME works
+    for command in (
+        ["git", "-C", REPO_DIR, "fetch", "--depth", "1", "origin", "main", "--quiet"],
+        ["git", "-C", REPO_DIR, "reset", "--hard", "FETCH_HEAD", "--quiet"],
+        ["git", "-C", REPO_DIR, "clean", "-ffdq"],
+    ):
+        subprocess.run(command, check=True)
 os.chdir(REPO_DIR)
 run(f"{sys.executable} -m pip -q install -r requirements.txt")
 

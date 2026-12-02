@@ -9,6 +9,52 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ---
 
+## 2026-12-02
+
+- **Harness audit: seven defects, no accepted number moved (2026-12-02).** Reviewed the shipped
+  code against what AGENTS.md claims about it, then re-ran the full suite and one real gate slice
+  to prove the fixes are behaviour-preserving where they should be.
+- `gradienttrace/evaluate.py` carried a third NaN-retry that called `model.encode(**enc)`. That
+  helper pools through the model config, not the `pooling` argument the caller passed, so a
+  `--pooling mean` run returned CLS vectors for precisely the rows that had overflowed in fp16 -
+  a silent pooling mix inside one matrix. The retry could not help anyway (the fp32 re-run above
+  it is the same computation), so it is deleted and non-finite logits now raise with the row
+  index. The hybrid is unaffected: its detector probabilities never took that branch.
+- `HybridScorer` accepted no `max_length` and called `predict_probs_and_embeddings` with the
+  default `chunk=True, max_length=512`, which happened to match the gate, so the fused gate was
+  chunking long text while `colab/external_gate.py` set `_scorer.max_length = max_length` on an
+  attribute nothing read. The class now takes `max_length`/`chunk` and the gate passes them; the
+  dead assignment is gone. Verified by re-scoring all 400 news rows: identical to four decimals
+  (AUROC 0.9491, FPR@0.5 0.08, every row bit-identical).
+- The fused branch of the gate had no OOM halving retry; only the raw branch did. Both now sit
+  inside one `try`, so a T4 that runs out of memory resizes instead of dying.
+- `colab/build_paraphrase.py` had four defects that each inflate or confound the robustness
+  number (published in 7.11): a failed rewrite fell back to the *unmodified* AI row and was
+  published as a paraphrase, so an attack that was never attempted counted as caught; every
+  rewrite was capped at 256 tokens, which is shorter than most Yelp reviews and therefore a
+  length signal on its own; `REGENERATE = False` never restored the published slice from the Hub
+  before resuming; and the resume filter compared gate ids against `<id>-para` keys, so it
+  matched nothing and regenerated the whole slice every run. Fixed, with the budget scaling from
+  the source length, sentence-end trimming, `skipped` reporting, and `paraphrased`/`para_of` on
+  every published row.
+- `gradienttrace/runtime.py` tested the native TPU kernel before setting `PJRT_DEVICE`, so on a
+  VM whose `torch_tpu` will not load the function fell through to `cpu` while a TPU was present.
+  `PJRT_DEVICE` is now set first and an unusable TPU environment raises with the reason.
+- The four Colab/Kaggle cells used `git pull --ff-only`. On a `--depth 1` clone whose branch moved
+  - the normal state when a cell is re-run after a push - git exits 128 ("Not possible to
+  fast-forward"), which is what a re-run cell was dying on. They now `fetch --depth 1` and
+  `reset --hard FETCH_HEAD`, with `clean -ffdq`. Reproduced both outcomes against a local bare
+  remote before changing it.
+- `.gitignore` now covers `hybrid_fusion_*/`: the fitted artifact is a 17 MB binary plus a JSON,
+  and a stray `git add -A` would have committed it.
+- Tests: `tests/test_gate_report.py` (every cell parses, report shape, `0 < fpr <= 0.01`, row
+  count against the frozen dataset, and the five headline numbers AGENTS.md 7.5 quotes, to 5e-5;
+  `--record` rewrites the fixture, `--replay` re-scores for real) and
+  `tests/test_paraphrase_slice.py` (budget growth and caps, sentence trimming, half-written lines,
+  `-para` dedupe, and that no un-attacked row can be published). Both are wired into CI. AGENTS.md
+  gained 7.11 and a Hub note (9) that the accepted fusion is still unreproducible outside this
+  checkout.
+
 ## 2026-11-04
 
 - **Fused gate submission (2026-11-04).** `colab/external_gate.py` gained a `FUSION_DIR` knob so a

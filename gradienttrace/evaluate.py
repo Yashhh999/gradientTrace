@@ -188,9 +188,16 @@ def predict_probs_and_embeddings(
                     else:
                         pooled = head_pooled
             if use_amp and not torch.isfinite(logits).all():
-                with torch.autocast(device_type="cuda", enabled=False):
-                    pooled = model.encode(**enc).float()
-                    logits = model.classifier(model.dropout(pooled)).float()
+                # A third retry (model.encode) used to sit here. It pooled with the
+                # model's *configured* pooling instead of the caller's pooling argument,
+                # so a --pooling mean run silently returned CLS vectors for exactly the
+                # rows that had overflowed. Re-running the same fp32 path twice cannot
+                # help either, so fail loudly instead of scoring the wrong pooling.
+                raise RuntimeError(
+                    f"non-finite logits at row {batch[0][0]} even in fp32: "
+                    f"{len(batch)} rows in this batch of {batches}. Check the "
+                    "attention mask and the sentencepiece tokenizer build."
+                )
             chunk_pooled = pooled.float().cpu().numpy()
             chunk_logits = logits.reshape(-1).cpu().numpy()
             if vectors is None:

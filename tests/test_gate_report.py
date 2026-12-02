@@ -1,0 +1,218 @@
+"""Contract tests for the acceptance-gate report, plus an opt-in numbers replay.
+
+The gate report is the only number this project quotes, but until now nothing checked that a
+report describes the run it claims to describe. These tests need no torch and no network, so CI
+can run them:
+
+* syntax   - every ``colab/*.py`` cell parses. A notebook cell is never imported by the package,
+             so a syntax error there is invisible to ``compileall`` and to the test suite.
+* shape    - a report carries the keys the docs quote, with finite numbers.
+* gate     - the report scored every row of the frozen gate, none missing, none extra.
+* fixture  - the committed copy in ``tests/data`` still matches the saved report.
+* quoted   - the numbers AGENTS.md quotes are the numbers in the report.
+* replay   - (slow; needs torch, the release weights and the saved fusion) re-score the frozen
+             gate and require the recorded AUROC back.
+
+Usage::
+
+    python tests/test_gate_report.py                 # fast, no model
+    python tests/test_gate_report.py --replay        # + re-score the gate (~7 min on CPU)
+    python tests/test_gate_report.py --record        # rewrite the fixture from the saved report
+"""
+
+import argparse
+import ast
+import json
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+GATE_NAME = "external_gate_v1"
+REPORT = ROOT / "runs" / "gradientTrace" / f"{GATE_NAME}_report_v2-pilot-stylo-ext.json"
+GATE_JSONL = ROOT / "runs" / "gradientTrace" / f"{GATE_NAME}.jsonl"
+FIXTURE = Path(__file__).resolve().parent / "data" / f"{GATE_NAME}_shipped_fusion.json"
+FUSION_DIR = ROOT / "hybrid_fusion_external"
+REPLAY_TOLERANCE = 1e-4  # same weights, same text, same arithmetic: the numbers must agree
+
+
+def _finite(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def compact(report, gate_ids=None):
+    """The subset of a report the fixture stores: what the docs quote, nothing else."""
+    out = {
+        "note": (
+            "Compact copy of the shipped-fusion gate report. Regenerate with "
+            "tests/test_gate_report.py --record after an intentional re-run."
+        ),
+        "model": report["model"],
+        "model_label": report["model_label"],
+        "n_rows": report["n_rows"],
+        "metrics": {},
+    }
+    for name, metrics in report["metrics"].items():
+        out["metrics"][name] = {
+            "n_human": metrics["n_human"],
+            "n_ai": metrics["n_ai"],
+            "auroc": metrics["auroc"],
+            "tpr_at_1pct_fpr": metrics["at_1pct_fpr"]["tpr"],
+            "fpr_at_0_5": metrics["fpr_at_0_5"],
+            "pairwise_acc": metrics.get("pairwise_acc"),
+            "matched_auroc": metrics.get("matched_auroc"),
+            "length_buckets": [b.get("auroc") for b in metrics.get("length_buckets") or []],
+        }
+    if gate_ids is not None:
+        out["gate_row_ids"] = list(gate_ids)
+    return out
+
+
+def _gate_rows():
+    assert GATE_JSONL.is_file(), f"missing {GATE_JSONL.relative_to(ROOT)}"
+    return [json.loads(line) for line in GATE_JSONL.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def _load_report():
+    assert REPORT.is_file(), f"missing {REPORT.relative_to(ROOT)}"
+    return json.loads(REPORT.read_text(encoding="utf-8"))
+
+
+def test_cells_are_valid_python():
+    """A broken cell only fails when the notebook runs it; parse them here instead."""
+    cells = sorted((ROOT / "colab").glob("*.py")) + sorted((ROOT / "gradienttrace").glob("*.py"))
+    assert cells, "no cells found; run from the repository root"
+    broken = []
+    for path in cells:
+        try:
+            ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except SyntaxError as exc:
+            broken.append(f"{path.relative_to(ROOT)}:{exc.lineno}: {exc.msg}")
+    assert not broken, "cells that will not run in the notebook:\n  " + "\n  ".join(broken)
+
+
+def test_report_shape():
+    report = _load_report()
+    for key in ("model", "model_label", "gate", "n_rows", "metrics"):
+        assert key in report, f"report lost the {key!r} field"
+    assert set(report["metrics"]) == {"news", "reviews", "pooled"}, sorted(report["metrics"])
+    for name, metrics in report["metrics"].items():
+        assert _finite(metrics["auroc"]), f"{name}.auroc is not a number"
+        at1 = metrics.get("at_1pct_fpr") or {}
+        assert _finite(at1.get("tpr")), f"{name}.at_1pct_fpr has no tpr"
+        assert _finite(at1.get("threshold")), f"{name}.at_1pct_fpr has no threshold"
+        fpr = at1["fpr"]
+        assert 0.0 < fpr <= 0.01 + 1e-9, f"{name}.at_1pct_fpr.fpr={fpr} is not a 1% FPR"
+
+
+def test_report_counts_match_the_frozen_gate():
+    report = _load_report()
+    rows = _gate_rows()
+    scored = report["n_rows"]
+    assert scored == len(rows), (
+        f"report scored {scored} rows but {GATE_JSONL.name} holds {len(rows)}; "
+        "the report is not about this gate"
+    )
+    per_genre = {}
+    for row in rows:
+        per_genre.setdefault(row["genre"], [0, 0])[int(row["label"])] += 1
+    for name, (n_human, n_ai) in per_genre.items():
+        assert report["metrics"][name]["n_human"] == n_human, f"{name}: human count drifted"
+        assert report["metrics"][name]["n_ai"] == n_ai, f"{name}: ai count drifted"
+
+
+def test_fixture_matches_report():
+    assert FIXTURE.is_file(), f"missing {FIXTURE.relative_to(ROOT)}; run --record"
+    recorded = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    current = compact(_load_report())
+    assert recorded["model"] == current["model"], "the report is about a different model than the fixture"
+    for name, values in recorded["metrics"].items():
+        for field, expected in values.items():
+            got = current["metrics"][name][field]
+            if isinstance(expected, float):
+                assert abs(got - expected) <= 1e-9, f"{name}.{field}: recorded {expected}, report {got}"
+            else:
+                assert got == expected, f"{name}.{field}: recorded {expected!r}, report {got!r}"
+
+
+def test_recorded_numbers_are_the_documented_ones():
+    """AGENTS.md 7.5 quotes these bars; fail if the report and the manual drift apart."""
+    report = _load_report()
+    news, reviews, pooled = (report["metrics"][k] for k in ("news", "reviews", "pooled"))
+    quoted = {
+        "news.auroc": (news["auroc"], 0.9491),
+        "news.tpr": (news["at_1pct_fpr"]["tpr"], 0.8175),
+        "news.fpr_at_0_5": (news["fpr_at_0_5"], 0.0800),
+        "reviews.auroc": (reviews["auroc"], 0.9498),
+        "reviews.tpr": (reviews["at_1pct_fpr"]["tpr"], 0.3800),
+        "reviews.fpr_at_0_5": (reviews["fpr_at_0_5"], 0.0425),
+        "pooled.auroc": (pooled["auroc"], 0.9421),
+        "pooled.tpr": (pooled["at_1pct_fpr"]["tpr"], 0.5850),
+        "pooled.fpr_at_0_5": (pooled["fpr_at_0_5"], 0.06125),
+    }
+    for label, (got, want) in quoted.items():
+        assert abs(got - want) <= 5e-5, f"{label}: report has {got:.4f}, AGENTS.md quotes {want}"
+
+
+def replay():
+    """Re-score the frozen gate with the shipped fusion and compare it to the report."""
+    import numpy as np
+    from sklearn.metrics import roc_auc_score
+
+    from gradienttrace.hybrid import HybridScorer
+
+    report = _load_report()
+    rows = _gate_rows()
+    scorer = HybridScorer(report["model"], str(FUSION_DIR), device="cpu", batch_size=16)
+    scores = scorer.score([row["text"] for row in rows])["fused"]
+    labels = np.array([int(row["label"]) for row in rows])
+    failures = []
+    for name in ("news", "reviews", "pooled"):
+        mask = np.ones(len(rows), dtype=bool) if name == "pooled" else np.array([
+            row["genre"] == name for row in rows
+        ])
+        y, p = labels[mask], scores[mask]
+        got = {
+            "auroc": float(roc_auc_score(y, p)),
+            "fpr_at_0_5": float((p[y == 0] > 0.5).mean()),
+        }
+        for field, value in got.items():
+            want = float(report["metrics"][name][field])
+            if abs(value - want) > REPLAY_TOLERANCE:
+                failures.append(f"{name}.{field}: replay {value:.5f} vs report {want:.5f}")
+    assert not failures, "replay disagrees with the recorded gate:\n  " + "\n  ".join(failures)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Contract tests for the gate report")
+    parser.add_argument("--replay", action="store_true", help="re-score the gate (slow, needs torch)")
+    parser.add_argument("--record", action="store_true", help="rewrite the fixture from the saved report")
+    args = parser.parse_args(argv)
+
+    if args.record:
+        FIXTURE.parent.mkdir(parents=True, exist_ok=True)
+        ids = [row["id"] for row in _gate_rows()] if GATE_JSONL.is_file() else None
+        FIXTURE.write_text(json.dumps(compact(_load_report(), ids), indent=1) + "\n", encoding="utf-8")
+        print(f"recorded {FIXTURE.relative_to(ROOT)}")
+        return 0
+
+    tests = [
+        test_cells_are_valid_python,
+        test_report_shape,
+        test_report_counts_match_the_frozen_gate,
+        test_fixture_matches_report,
+        test_recorded_numbers_are_the_documented_ones,
+    ]
+    if args.replay:
+        tests.append(replay)
+    for test in tests:
+        test()
+        print(f"ok  {test.__name__}")
+    print("gate report tests OK" + (" (with replay)" if args.replay else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

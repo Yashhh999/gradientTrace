@@ -332,7 +332,8 @@ def save_fusion(directory: str, fusion: Fusion, embeddings, labels, groups, dete
 class HybridScorer:
     """Scores raw text: detector logit + stylometry + k-NN geometry against a labelled bank."""
 
-    def __init__(self, detector_dir, fusion_dir, device=None, batch_size=16, detector=None):
+    def __init__(self, detector_dir, fusion_dir, device=None, batch_size=16, detector=None,
+                 max_length: int = 512, chunk: bool = True):
         import os
 
         import torch
@@ -356,6 +357,10 @@ class HybridScorer:
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.model.to(self.device).eval()
         self.batch_size = batch_size
+        # The detector was trained on max_length tokens; scoring longer text without this
+        # silently judges a long review on its opening window only.
+        self.max_length = int(max_length)
+        self.chunk = bool(chunk)
 
     def features(self, texts):
         from gradienttrace.data import Sample
@@ -363,7 +368,8 @@ class HybridScorer:
 
         samples = [Sample(text=t, label=1, generator="x", source="hybrid") for t in texts]
         probs, vectors = predict_probs_and_embeddings(
-            self.model, self.tokenizer, samples, self.device, batch_size=self.batch_size, desc="hybrid"
+            self.model, self.tokenizer, samples, self.device,
+            max_length=self.max_length, batch_size=self.batch_size, chunk=self.chunk, desc="hybrid",
         )
         p = np.clip(probs.astype(np.float64), 1e-6, 1 - 1e-6)
         blocks = [np.log(p / (1 - p))[:, None], stylometry_matrix(texts)]

@@ -51,16 +51,21 @@ except ImportError:
 is_tpu = bool(os.environ.get("COLAB_TPU_ADDR") or os.environ.get("PJRT_DEVICE") == "TPU")
 
 REPO_DIR = "/content/gradientTrace"
+REPO_URL = "https://github.com/Yashhh999/gradientTrace.git"
+# "git pull --ff-only" exits 128 whenever this clone has a local commit, a detached HEAD,
+# or a rewritten remote, and with check=True that kills the cell before training starts.
+# runs/ is gitignored, so resetting the clone keeps every checkpoint this cell wrote.
 if not os.path.isdir(os.path.join(REPO_DIR, ".git")):
     if os.path.isdir(REPO_DIR):
         shutil.rmtree(REPO_DIR)
-    subprocess.run(
-        f"git clone --depth 1 https://github.com/Yashhh999/gradientTrace.git {REPO_DIR}",
-        shell=True,
-        check=True,
-    )
+    subprocess.run(["git", "clone", "--depth", "1", REPO_URL, REPO_DIR], check=True)
 else:  # keep runs/ so RESUME works
-    subprocess.run(f"git -C {REPO_DIR} pull --ff-only", shell=True, check=True)
+    for command in (
+        ["git", "-C", REPO_DIR, "fetch", "--depth", "1", "origin", "main", "--quiet"],
+        ["git", "-C", REPO_DIR, "reset", "--hard", "FETCH_HEAD", "--quiet"],
+        ["git", "-C", REPO_DIR, "clean", "-ffdq"],
+    ):
+        subprocess.run(command, check=True)
 os.chdir(REPO_DIR)
 run("pip -q install -r requirements.txt")
 
@@ -144,15 +149,20 @@ if is_tpu:
             [
                 sys.executable,
                 "-c",
-                "from gradienttrace.runtime import detect_runtime;"
-                "import torch; import importlib.metadata as md;"
-                "r = detect_runtime();"
-                "assert r.kind == 'tpu', f'expected the native TPU backend, got {r}';"
-                "torch.manual_seed(0);"
-                "total = float(torch.ones(8, device='tpu:0').sum());"
-                "print('[gradientTrace]', r.name, '| precision', r.precision,"
-                " '| micro_batch', r.micro_bs, 'x accum', r.grad_accum,"
-                " '| libtpu', md.version('libtpu'), '| device op ok:', total)",
+            "from gradienttrace.runtime import detect_runtime;"
+            "import torch; import importlib.metadata as md;"
+            "r = detect_runtime();"
+            # A TPU VM whose torch_tpu cannot load is a broken install, not a CPU box, so
+            # name the build instead of printing a bare "expected tpu, got cpu".
+            "assert r.kind == 'tpu', ("
+            "  f'expected the native TPU backend, got {r}; restart the runtime and '"
+            "  're-run this cell. If it persists, this image has no torch_tpu '"
+            "  f'extension for torch {torch.__version__}.');"
+            "torch.manual_seed(0);"
+            "total = float(torch.ones(8, device='tpu:0').sum());"
+            "print('[gradientTrace]', r.name, '| precision', r.precision,"
+            " '| micro_batch', r.micro_bs, 'x accum', r.grad_accum,"
+            " '| libtpu', md.version('libtpu'), '| device op ok:', total)",
             ]
         )
     except RuntimeError as exc:

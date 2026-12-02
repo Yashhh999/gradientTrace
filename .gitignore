@@ -13,8 +13,11 @@ data/*.jsonl
 *.bin
 *.pt
 
-# fitted hybrid artifacts (embeddings bank + fusion weights)
+# fitted hybrid artifacts (embeddings bank + fusion weights). Every *_fusion* directory is
+# a local fit: bank.npz alone is 17 MB, well past what belongs in git, and the accepted one is
+# published to the model repo instead (AGENTS.md 9).
 hybrid_fusion/
+hybrid_fusion_*/
 hybrid_gate_externalbank.npz
 hybrid_bank_cache.npz
 hybrid_gate_features.npz

@@ -18,7 +18,8 @@ TOP_P = 0.9
 REGENERATE = False    # True rebuilds and re-pushes the frozen JSONL
 BATCH_SIZE = 32       # detector eval; an OOM halves it
 PUSH = True
-FUSION_DIR = os.environ.get("FUSION_DIR", "")  # path to a saved fusion (gradienttrace.hybrid.save_fusion); "" = raw detector
+FUSION_DIR = os.environ.get("FUSION_DIR", "")  # path to a saved fusion: local dir, or Hub repo id with an optional subfolder; "" = raw detector
+FUSION_SOURCE = FUSION_DIR
 
 if MODEL_ID.rstrip("/") == GATE_REPO and MODEL_LABEL != "v1":
     raise SystemExit(
@@ -503,6 +504,26 @@ def score_fused(samples, batch_size):
     return _scorer.score([s.text for s in samples])["fused"]
 
 
+def resolve_fusion_dir(value):
+    """Local path, or a Hub repo id the cell can pull: owner/name or owner/name/sub/dir."""
+    if os.path.isdir(value):
+        return value
+    parts = value.split("/")
+    if len(parts) < 2:
+        raise SystemExit(
+            f"[gate] FUSION_DIR {value!r} is not a directory and not a Hub repo id; "
+            "give a local path or owner/name[/subfolder]"
+        )
+    repo, sub = "/".join(parts[:2]), "/".join(parts[2:])
+    from huggingface_hub import snapshot_download
+    print("[gate] pulling fusion " + repo + ("/" + sub if sub else ""), flush=True)
+    root = snapshot_download(repo, allow_patterns=[f"{sub}/*"] if sub else ["fusion.json", "bank.npz"])
+    return os.path.join(root, sub) if sub else root
+
+if FUSION_DIR:
+    FUSION_SOURCE = FUSION_DIR
+    FUSION_DIR = resolve_fusion_dir(FUSION_DIR)
+
 probs = score(BATCH_SIZE)
 
 
@@ -638,7 +659,8 @@ for name, (recs, ps) in slices.items():
 report = {
     "model": MODEL_ID,
     "model_label": MODEL_LABEL,
-    "fusion": FUSION_DIR or None,
+    "fusion": FUSION_SOURCE or None,
+    "fusion_path": FUSION_DIR or None,
     "gate": GATE_NAME,
     "generator_model": GEN_MODEL,
     "runtime": asdict(runtime),

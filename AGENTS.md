@@ -110,6 +110,7 @@ colab/
   hybrid_bank_eval.py same fusion, bank drawn from held-out slices instead of the gate
   hybrid_routing.py    register routing + abstention, computed from the bank/gate caches (no model)
   fit_external.py     fit the shipped fusion on held-out slices only, so the gate cell can accept it
+  ship_fusion.py publish a saved fusion to the Hub, verified by round trip
   build_raid.py       one-time RAID byte-range extractor -> Hub v2/raid_v2.jsonl
   build_news.py       paired clean-news builder -> Hub v2/news_pairs.jsonl (v2 local.jsonl)
 build_paraphrase.py paraphrase attack slice: rewrites the gate's AI rows with a second
@@ -928,26 +929,28 @@ model, `eval_report.json`, `data_manifest.json`, and a generated model card. Wit
 `checkpoint_strategy: checkpoint`, each save replaces `last-checkpoint/` (optimizer + scheduler
 state, ~4.4–5 GB per push).
 
-**The accepted fusion is not on the Hub.** `hybrid_fusion_external/` (`fusion.json` + a 17 MB
-`bank.npz`) is fitted locally by `colab/fit_external.py` and is gitignored, so the released
--ext numbers (§7.5) cannot be reproduced by anyone who has not re-run that fit. A consumer of the
-model repo gets the bare detector and the higher FPR that comes with it. To make the headline
-reproducible, the fusion has to be published alongside the weights:
+**The accepted fusion is not on the Hub yet, but publishing it is one cell.**
+`hybrid_fusion_external/` (`fusion.json` + a 17 MB `bank.npz`) is fitted locally by
+`colab/fit_external.py` and gitignored, so the released -ext numbers (§7.5) cannot be reproduced by
+anyone who has not re-run that fit. `colab/ship_fusion.py` closes the gap: it validates the artifact
+(feature names against coefficient widths, bank row counts, 0/1 labels, a threshold that is
+a probability, a named detector), uploads both files, re-downloads them, and refuses to
+report success unless the round trip is byte-identical:
 
 ```bash
-python - <<'PY'
-from huggingface_hub import HfApi
-api = HfApi()  # HF_TOKEN in the environment, write scope
-for name in ("fusion.json", "bank.npz"):
-    api.upload_file(
-        path_or_fileobj=f"hybrid_fusion_external/{name}",
-        path_in_repo=f"hybrid_fusion_external/{name}",
-        repo_id="Yashhh999/gradientTrace-v2-pilot",
-    )
-PY
+python colab/ship_fusion.py            # PUSH=0 validates only
+REPO_ID=... SUBFOLDER=fusions/stylo-ext python colab/ship_fusion.py
 ```
 
-Until that is done, treat every `-ext` number as "reproducible only from this checkout".
+It prints the `FUSION_DIR` string to use. The gate cell now accepts a Hub repo id there,
+with an optional subfolder (`owner/name/fusions/stylo-ext`), and pulls it with
+`snapshot_download`; a local path still wins if the directory exists, so a checkout works
+offline. The report records the request in `fusion` and the resolved cache path in
+`fusion_path`, which is what makes a replay able to say which artifact produced it.
+
+Until the upload happens, treat every `-ext` number as "reproducible only from this
+checkout". The 2026-12-02 run of this machine could not authenticate (the GitHub token in the
+keyring is invalid), so the upload is pending a `huggingface_hub.login()`.
 
 ---
 

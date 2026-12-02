@@ -57,6 +57,16 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   number. On a planted 60-row stub the reviews slice reads 0.200 in-slice against 0.267 at
   the shared cut, which is the distance the column exists to show. A new test walks the
   cell AST to keep the threshold shared, and a mutation back to the slice threshold fails it.
+- `FUSION_DIR` only accepted a local path, so the accepted artifact had to be copied to
+  whatever machine ran the gate - and it is gitignored, which is the whole reason the -ext
+  numbers were reproducible only from this checkout. The gate now takes
+  `owner/name[/sub/dir]` and pulls it with `snapshot_download`, keeps a local directory
+  when one exists so an offline checkout still works, and records the request in
+  `fusion` and the resolved cache path in `fusion_path`. New `colab/ship_fusion.py` publishes
+  an artifact: it checks feature names against coefficient widths, bank row counts, 0/1
+  labels, a threshold that is a probability, and a named detector, then uploads, re-downloads
+  and fails unless the bytes match. Dry run on the shipped artifact: 31 features, threshold
+  0.88096, 4,575 bank rows; four corrupted copies were each rejected with a specific message.
 - Tests: `tests/test_gate_report.py` (every cell parses, report shape, `0 < fpr <= 0.01`, row
   count against the frozen dataset, and the five headline numbers AGENTS.md 7.5 quotes, to 5e-5;
   `--record` rewrites the fixture, `--replay` re-scores for real) and

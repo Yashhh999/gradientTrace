@@ -18,7 +18,7 @@ TOP_P = 0.9
 REGENERATE = False    # True rebuilds and re-pushes the frozen JSONL
 BATCH_SIZE = 32       # detector eval; an OOM halves it
 PUSH = True
-FUSION_DIR = os.environ.get("FUSION_DIR", "")  # path to a saved fusion: local dir, or Hub repo id with an optional subfolder; "" = raw detector
+FUSION_DIR = os.environ.get("FUSION_DIR", "")  # local dir, or Hub owner/name[/sub]; "" = raw
 FUSION_SOURCE = FUSION_DIR
 
 if MODEL_ID.rstrip("/") == GATE_REPO and MODEL_LABEL != "v1":

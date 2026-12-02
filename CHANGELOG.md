@@ -67,6 +67,13 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   labels, a threshold that is a probability, and a named detector, then uploads, re-downloads
   and fails unless the bytes match. Dry run on the shipped artifact: 31 features, threshold
   0.88096, 4,575 bank rows; four corrupted copies were each rejected with a specific message.
+- The deployed cut now has numbers. Re-running the new assembly over the cached per-row fused
+  scores for all 1,600 gate rows reproduces the five recorded headline figures exactly
+  (news 0.9491/0.8175, reviews 0.9498/0.3800, pooled 0.9421/0.5850) and gives, at the shipped
+  0.88096, news 0.8400 TPR at 0.0150 FPR, reviews 0.3200 at 0.0050, pooled 0.5800 at 0.0100.
+  So the calibrated 1% budget holds pooled and is underspent on reviews, while news spends 1.5%:
+  the gate news humans are harder than the bank humans the threshold was fit on. Any TPR quoted
+  for this artifact should carry that FPR beside it.
 - Tests: `tests/test_gate_report.py` (every cell parses, report shape, `0 < fpr <= 0.01`, row
   count against the frozen dataset, and the five headline numbers AGENTS.md 7.5 quotes, to 5e-5;
   `--record` rewrites the fixture, `--replay` re-scores for real) and

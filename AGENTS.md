@@ -426,6 +426,13 @@ The acceptance test. It builds a **frozen** matched dataset and scores any detec
   two disagree, `tpr_at_cut` is what a user meets. The top-level `gate_sample_ids` list makes a
   report row population auditable, which is what `tests/test_gate_report.py` checks.
 
+At the shipped fusion threshold (0.88096) the frozen gate reads, from the cached per-row
+fused scores rather than a fresh forward pass: news TPR 0.8400 at FPR 0.0150, reviews
+0.3200 at 0.0050, pooled 0.5800 at 0.0100. The calibrated 1% budget therefore holds pooled
+and is underspent on reviews, but news spends 1.5%: the gate news humans are harder than the
+bank humans the threshold was calibrated on, and that is the honest cost of one global cut.
+Quote the FPR next to any single-number TPR claim from this artifact.
+
 To gate a new model: set `MODEL_ID` and `MODEL_LABEL`, keep `GATE_NAME="external_gate_v1"`,
 `REGENERATE=False`, `PUSH=True`. Do not regenerate the dataset between model comparisons.
 `PUSH=False` on a fresh VM would regenerate all AI text — expensive and not comparable.

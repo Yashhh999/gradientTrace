@@ -385,10 +385,12 @@ over DDP - iteration speed beats one slightly faster job.
   (Qwen) and 12.1% (Mistral) of caught originals escaped. AGENTS 7.5 has the tables and the
   caveat.
 - A second held-out family moves the headline by nearly 24 points: `external_gate_mistral_7b`
-  (Mistral-7B-Instruct-v0.3, 150/genre, raw) reaches pooled AUROC 0.9812 and TPR@1% 0.8267,
-  against 0.5887 for Qwen2.5-3B under the same detector and pipeline. Both are held out from
-  training, so the gap is the generator, not the model. Quote TPR@1% per family; one headline
-  number is a property of the holdout you happened to pick.
+(Mistral-7B-Instruct-v0.3, 150/genre, raw) reaches pooled AUROC 0.9812 and TPR@1% 0.8267,
+against 0.5887 for Qwen2.5-3B under the same detector and pipeline. Both are held out from
+training, but the gap is not all family: `external_gate_qwen_7b` (Qwen2.5-7B-Instruct,
+150/genre, raw) scores 0.7000, so 11 of the 24 points are generator scale and 13 are generator
+family. Quote TPR@1% per family and per size; one headline number is a property of the holdout
+and the model size you happened to pick. AGENTS 7.5 has the table.
 - A detector trained today degrades against next quarter's generators. Keep the
   `ai_frontier` slice fresh and retrain on a schedule; keep an eval set that
   never enters training.

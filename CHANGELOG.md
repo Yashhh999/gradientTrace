@@ -21,6 +21,12 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- `colab/external_gate.py`: `28b8e10` had replaced the `generate_missing(humans, frozen)` call
+  rather than preceding it, so the panel run generated nothing and still scored and pushed a
+  report with `n_ai: 0` (300 humans, 300 missing pairs). The call is restored, and `require_ai`
+  now refuses to score or publish a report whose AI half is empty. Pinned by
+  `test_the_gate_still_generates_the_ai_half` and `test_require_ai_refuses_a_report_without_ai_rows`.
+
 - `colab/external_gate.py`: the report history is seeded from the Hub copy when the VM has no
   local report, so each slice can run in its own fresh Kaggle session. Without it the merge only
   worked within one VM and the second slice still overwrote the report with itself.

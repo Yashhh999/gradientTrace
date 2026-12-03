@@ -501,6 +501,13 @@ and a panel member must set three things together: `GEN_MODEL` (the family), `GA
 that. Do not set `FUSION_DIR` for a panel run: the fusion bank's cut is fitted for the published
 Qwen population, so a new family is scored raw at its own pooled 1%-FPR quantile, which is the
 comparable number. Read TPR@1% per family, never pooled across families.
+Correction (2026-12-03): `28b8e10` wired the provenance guard by replacing the line it anchored
+on, `generate_missing(humans, frozen)`, so generation stopped happening while the gate still
+scored and pushed a report with `n_ai: 0` on 300 human rows. The call is restored and
+`require_ai` now aborts before scoring when the AI half is empty; a clean table scored on humans
+only is a number that means nothing. Pinned by `test_the_gate_still_generates_the_ai_half` and
+`test_require_ai_refuses_a_report_without_ai_rows`. The rule from the `score_fused` incident
+holds: never splice out the line you anchored on, and pin the call itself, not just its function.
 Correction (2026-12-03): the history merge above never reached the report. It wrote
 `{"paraphrase_attacks": ...}` to the report path, and the full report write that followed
 replaced the file without the key, so every run dropped the history it had just built and the

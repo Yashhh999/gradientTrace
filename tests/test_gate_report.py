@@ -390,6 +390,39 @@ def test_a_frozen_gate_cannot_be_relabelled_by_gen_model():
         raise AssertionError("relabelling a frozen gate must abort")
     assert check({}, "anything") == [], "an empty or human-only file must pass"
 
+def test_the_gate_still_generates_the_ai_half():
+    """28b8e10 replaced this call instead of preceding it; the panel then generated nothing."""
+    src = (ROOT / "colab" / "external_gate.py").read_text(encoding="utf-8")
+    lines = src.splitlines()
+    calls = [line for line in lines if line == "generate_missing(humans, frozen)"]
+    assert len(calls) == 1, f"the call must appear once at top level, found {len(calls)}"
+    assert src.count("def generate_missing(humans, frozen):") == 1
+    assert src.index("def generate_missing(humans, frozen):") < src.index(calls[0])
+    assert (
+        src.index("frozen_gens = check_frozen_generators")
+        < src.index(calls[0] + chr(10))
+        < src.index("records = []")
+    ), "generation must run after the provenance check and before scoring"
+
+
+def test_require_ai_refuses_a_report_without_ai_rows():
+    """A panel run with no AI rows must not publish a clean table scored on humans only."""
+    cell = ROOT / "colab" / "external_gate.py"
+    tree = ast.parse(cell.read_text(encoding="utf-8"))
+    fn = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "require_ai"]
+    assert len(fn) == 1, "the empty-AI guard is gone"
+    namespace = {}
+    exec(compile(ast.Module(body=fn, type_ignores=[]), str(cell), "exec"), namespace)
+    require_ai = namespace["require_ai"]
+    humans = [{"label": 0}, {"label": 0}]
+    assert require_ai(humans + [{"label": 1}]) == 1
+    try:
+        require_ai(humans)
+    except SystemExit as exc:
+        assert "no AI text" in str(exc), exc
+    else:
+        raise AssertionError("a report with no AI rows must abort")
+
 @needs_artifacts
 def replay():
     """Re-score the frozen gate with the shipped fusion and compare it to the report."""
@@ -448,6 +481,8 @@ def main(argv=None):
     test_a_second_attack_slice_does_not_overwrite_the_first,
     test_the_generator_is_a_knob,
     test_merge_attack_history_keeps_every_slice,
+    test_the_gate_still_generates_the_ai_half,
+    test_require_ai_refuses_a_report_without_ai_rows,
     test_a_frozen_gate_cannot_be_relabelled_by_gen_model,
     ]
     if args.replay:

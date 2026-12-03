@@ -238,6 +238,21 @@ def load_frozen(path):
     return rows
 
 
+def require_ai(records):
+    """A gate report with no AI rows is not a gate: it would publish a clean table scored on humans only.
+
+    28b8e10 replaced the `generate_missing` call instead of preceding it, so a panel run wrote 300
+    humans, generated nothing, and still scored and pushed a report with `n_ai: 0`. Refuse to
+    score an empty AI half rather than publish a number that means nothing.
+    """
+    n_ai = sum(1 for rec in records if int(rec.get("label", 0)) == 1)
+    if not n_ai:
+        raise SystemExit(
+            f"[gate] {len(records)} rows but no AI text; generation produced nothing, so there is "
+            "nothing to score. Set REGENERATE=1 if the frozen file lost its AI half."
+        )
+    return n_ai
+
 def check_frozen_generators(frozen, gen_model):
     """A frozen file is authoritative about who wrote its AI half: refuse to file it under another.
 
@@ -429,6 +444,7 @@ print(f"[gate] frozen dataset rows: {len(frozen)} at {gate_path}", flush=True)
 frozen_gens = check_frozen_generators(frozen, GEN_MODEL)
 if frozen_gens:
     print(f"[gate] frozen AI rows from {', '.join(frozen_gens)}", flush=True)
+generate_missing(humans, frozen)
 frozen = load_frozen(gate_path)
 
 records = []
@@ -443,6 +459,7 @@ for rec in humans:
         records.append(frozen[ai_id])
     else:
         missing_pairs += 1
+require_ai(records)
 print(
     f"[gate] scoring {len(records)} rows ({missing_pairs} missing);"
     f" human {sum(r['label'] == 0 for r in records)},"

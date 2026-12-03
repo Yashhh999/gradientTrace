@@ -757,6 +757,29 @@ if _para_path is not None:
         print(f"[gate] {_para_path.name} has no paraphrased AI rows; skipping the attack table", flush=True)
 
 
+# Each paraphrase slice lands in the same one-slot report key, so a second attack used to
+# overwrite the first run's table with no record of either. Keep them all, keyed by file.
+if paraphrase_attack is not None:
+    attack_history = {}
+    if report_path.is_file():
+        try:
+            past = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            past = None
+        if isinstance(past, dict):
+            history = past.get("paraphrase_attacks")
+            if isinstance(history, dict):
+                attack_history.update(history)
+            elif isinstance(past.get("paraphrase_attack"), dict):
+                old_name = past["paraphrase_attack"].get("slice")
+                if isinstance(old_name, str):
+                    attack_history[old_name] = past["paraphrase_attack"]
+    attack_history[paraphrase_attack["slice"]] = paraphrase_attack
+    report_path.write_text(
+        json.dumps({"paraphrase_attacks": attack_history}, indent=2, default=float),
+        encoding="utf-8",
+    )
+
 report = {
     "model": MODEL_ID,
     "model_label": MODEL_LABEL,

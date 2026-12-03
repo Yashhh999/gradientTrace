@@ -472,6 +472,13 @@ what the detector already missed, neither number says how a rewrite of a *missed
 score. Treat paraphrasing as a bounded risk at this cut, not a cleared one, and re-run this table
 after any refit that moves the bank.
 
+Both tables now survive in one file. Each run used to overwrite the single
+`paraphrase_attack` key, so the Mistral run had already deleted the Qwen table from the
+published report. Every scored slice is now also merged into `paraphrase_attacks`, keyed by file
+name, carried forward from the previous report with the run's own table authoritative; a skipped
+run leaves the file alone, and an unreadable previous report costs only the history, never the
+new run. `paraphrase_attack` still names the slice this run scored, so a replay stays exact.
+
 A 2026-12-03 Kaggle run of the raw pilot reproduced the 2026-11-04 numbers to four decimals
 (news 0.9487 / 0.7925, reviews 0.9360 / 0.3650, pooled 0.9323 / 0.5887) with FPR@0.5 0.2475,
 0.1375 and 0.1925. It also proved a trap: that run printed the old header, without a

@@ -21,6 +21,12 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- `colab/external_gate.py`: every paraphrase slice is now merged into a `paraphrase_attacks` map
+  keyed by file name before the report is rewritten. The single `paraphrase_attack` key meant the
+  Mistral run deleted the Qwen attack table from the published report; the Qwen numbers survive
+  in AGENTS 7.5 and the next gate run restores both. `paraphrase_attack` still holds this run's
+  slice. Pinned by `test_a_second_attack_slice_does_not_overwrite_the_first`.
+
 - Second paraphrase slice, from `mistralai/Mistral-7B-Instruct-v0.3` (a family the detector
   never trained on) over the same 800 gate AI rows: pooled `tpr@cut` 0.6175 against the
   same-family slice's 0.6162, clean 0.5800; survival 0.8793 pooled, 0.7500 on reviews. The two

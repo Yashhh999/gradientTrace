@@ -330,6 +330,17 @@ def test_the_fused_branch_runs_without_the_model():
     assert got == [0.9], got
 
 
+def test_a_second_attack_slice_does_not_overwrite_the_first():
+    """Both paraphrase tables live in one report key, so the second run deleted the first."""
+    src = (ROOT / "colab" / "external_gate.py").read_text(encoding="utf-8")
+    assert src.count('"paraphrase_attacks"') >= 2, "attack history key is missing"
+    assert src.count("json.dumps({\"paraphrase_attacks\": attack_history}") == 1, (
+        "the history has to be written before the report replaces the file"
+    )
+    assert src.index('\"paraphrase_attacks\": attack_history') < src.index('report_path.write_text(json.dumps(report'), (
+        "the history must be written while the previous report still exists"
+    )
+
 @needs_artifacts
 def replay():
     """Re-score the frozen gate with the shipped fusion and compare it to the report."""
@@ -385,6 +396,7 @@ def main(argv=None):
     test_the_gate_scores_the_attack_slice_at_the_same_cut,
     test_the_fused_path_survives_the_cut_table,
     test_the_fused_branch_runs_without_the_model,
+    test_a_second_attack_slice_does_not_overwrite_the_first,
     ]
     if args.replay:
         tests.append(replay)

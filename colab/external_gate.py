@@ -746,6 +746,28 @@ def resolve_paraphrase():
         return None
 
 
+
+
+def merge_attack_history(past, paraphrase_attack):
+    """Every attack slice lives in the report keyed by file: a new slice replaces only its own key.
+
+    The history used to be written to the report path and then erased by the report write that
+    followed it, so each run silently dropped the other family's table. Build the merged map
+    first and ship it inside the one report write.
+    """
+    history = {}
+    if isinstance(past, dict):
+        old = past.get("paraphrase_attacks")
+        if isinstance(old, dict):
+            history.update(old)
+        elif isinstance(past.get("paraphrase_attack"), dict):
+            name = past["paraphrase_attack"].get("slice")
+            if isinstance(name, str):
+                history[name] = past["paraphrase_attack"]
+    if isinstance(paraphrase_attack, dict) and isinstance(paraphrase_attack.get("slice"), str):
+        history[paraphrase_attack["slice"]] = paraphrase_attack
+    return history
+
 paraphrase_attack = None
 _para_path = resolve_paraphrase()
 if _para_path is not None:
@@ -781,28 +803,13 @@ if _para_path is not None:
         print(f"[gate] {_para_path.name} has no paraphrased AI rows; skipping the attack table", flush=True)
 
 
-# Each paraphrase slice lands in the same one-slot report key, so a second attack used to
-# overwrite the first run's table with no record of either. Keep them all, keyed by file.
-if paraphrase_attack is not None:
-    attack_history = {}
-    if report_path.is_file():
-        try:
-            past = json.loads(report_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            past = None
-        if isinstance(past, dict):
-            history = past.get("paraphrase_attacks")
-            if isinstance(history, dict):
-                attack_history.update(history)
-            elif isinstance(past.get("paraphrase_attack"), dict):
-                old_name = past["paraphrase_attack"].get("slice")
-                if isinstance(old_name, str):
-                    attack_history[old_name] = past["paraphrase_attack"]
-    attack_history[paraphrase_attack["slice"]] = paraphrase_attack
-    report_path.write_text(
-        json.dumps({"paraphrase_attacks": attack_history}, indent=2, default=float),
-        encoding="utf-8",
-    )
+past_report = None
+if report_path.is_file():
+    try:  # a killed run can leave the report mid-write
+        past_report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        past_report = None
+attack_history = merge_attack_history(past_report, paraphrase_attack)
 
 report = {
     "model": MODEL_ID,
@@ -820,6 +827,7 @@ report = {
     "operating_threshold_source": threshold_source,
     "metrics": metrics,
     "paraphrase_attack": paraphrase_attack,
+    "paraphrase_attacks": attack_history,
 }
 report_path.write_text(json.dumps(report, indent=2, default=float), encoding="utf-8")
 

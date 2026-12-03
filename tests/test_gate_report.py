@@ -333,13 +333,33 @@ def test_the_fused_branch_runs_without_the_model():
 def test_a_second_attack_slice_does_not_overwrite_the_first():
     """Both paraphrase tables live in one report key, so the second run deleted the first."""
     src = (ROOT / "colab" / "external_gate.py").read_text(encoding="utf-8")
-    assert src.count('"paraphrase_attacks"') >= 2, "attack history key is missing"
-    assert src.count("json.dumps({\"paraphrase_attacks\": attack_history}") == 1, (
-        "the history has to be written before the report replaces the file"
+    assert 'json.dumps({"paraphrase_attacks": attack_history}' not in src, (
+        "writing the history to the report path alone is undone by the report write below it"
     )
-    assert src.index('\"paraphrase_attacks\": attack_history') < src.index('report_path.write_text(json.dumps(report'), (
-        "the history must be written while the previous report still exists"
-    )
+    start = src.index("report = {")
+    block = src[start:src.index("report_path.write_text(json.dumps(report", start)]
+    assert '"paraphrase_attacks": attack_history' in block, "the report dropped the attack history"
+    assert '"paraphrase_attack": paraphrase_attack' in block, "this run's own slice must stay named"
+
+
+def test_merge_attack_history_keeps_every_slice():
+    """A legacy report has one slot; the merged report must keep both by file name."""
+    cell = ROOT / "colab" / "external_gate.py"
+    tree = ast.parse(cell.read_text(encoding="utf-8"))
+    fn = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "merge_attack_history"]
+    assert len(fn) == 1, "the attack history merge is gone"
+    namespace = {}
+    exec(compile(ast.Module(body=fn, type_ignores=[]), str(cell), "exec"), namespace)
+    merge = namespace["merge_attack_history"]
+    qwen = {"slice": "external_gate_v1_paraphrase.jsonl", "n": 800}
+    mistral = {"slice": "external_gate_v1_paraphrase_mistral.jsonl", "n": 800}
+    assert set(merge({"paraphrase_attack": qwen}, mistral)) == {qwen["slice"], mistral["slice"]}
+    assert set(merge({"paraphrase_attacks": {qwen["slice"]: qwen}}, mistral)) == {
+        qwen["slice"],
+        mistral["slice"],
+    }
+    assert merge({"paraphrase_attacks": {qwen["slice"]: qwen}}, None) == {qwen["slice"]: qwen}
+    assert merge(None, qwen) == {qwen["slice"]: qwen}, "a first run starts the history"
 
 def test_the_generator_is_a_knob():
     """A panel run must pick its generator from the cell; a constant meant editing the repo."""
@@ -426,6 +446,7 @@ def main(argv=None):
     test_the_fused_branch_runs_without_the_model,
     test_a_second_attack_slice_does_not_overwrite_the_first,
     test_the_generator_is_a_knob,
+    test_merge_attack_history_keeps_every_slice,
     test_a_frozen_gate_cannot_be_relabelled_by_gen_model,
     ]
     if args.replay:

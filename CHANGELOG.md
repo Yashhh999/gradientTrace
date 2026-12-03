@@ -21,6 +21,13 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- `colab/external_gate.py`: the attack-history merge never reached the report. It wrote
+  `{"paraphrase_attacks": ...}` to the report path and the full report write immediately after
+  replaced the file without that key, so every run dropped the history it had just built.
+  `merge_attack_history` now builds the map before the single report write and the key ships
+  inside the report; a skipped run keeps the prior history and names no slice of its own.
+  Pinned by `test_merge_attack_history_keeps_every_slice`.
+
 - `colab/external_gate.py`: `GATE_NAME` and `N_PER_GENRE` are now environment knobs too. Only
   `GEN_MODEL` had been wired, so a panel cell that set all three silently reused
   `external_gate_v1` and rewrote its meta with the new generator string over unchanged Qwen

@@ -501,6 +501,12 @@ and a panel member must set three things together: `GEN_MODEL` (the family), `GA
 that. Do not set `FUSION_DIR` for a panel run: the fusion bank's cut is fitted for the published
 Qwen population, so a new family is scored raw at its own pooled 1%-FPR quantile, which is the
 comparable number. Read TPR@1% per family, never pooled across families.
+Correction (2026-12-03): the history merge above never reached the report. It wrote
+`{"paraphrase_attacks": ...}` to the report path, and the full report write that followed
+replaced the file without the key, so every run dropped the history it had just built and the
+two attack tables stayed one slot at best. `merge_attack_history` now builds the map before the
+single report write, and the key ships inside the report; a skipped run keeps the prior history
+and names no slice of its own. Pinned by `test_merge_attack_history_keeps_every_slice`.
 Both were proven the hard way on 2026-12-03: only `GEN_MODEL` was wired at first, so a cell that
 set all three ran the old constant `GATE_NAME`, reused `external_gate_v1`, and rewrote its meta
 as `mistralai/Mistral-7B-Instruct-v0.3` over unchanged Qwen rows (`n_per_genre` 400, the default

@@ -19,7 +19,8 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   missing slice prints a skip and the clean table is unchanged. The aggregation lives in
   `gradienttrace/metrics.py::attack_metrics` and is pure, so
   `tests/test_metrics.py` pins pairing, per-genre slices, the cut boundary, and empty input
-  without torch. No accepted number moved: the slice itself is still built by
+  without torch, and `tests/test_gate_report.py` asserts the gate passes the shared
+  `operating_threshold` to it. No accepted number moved: the slice itself is still built by
   `colab/build_paraphrase.py` on a GPU, and until it is on the Hub the gate prints the skip.
 
 - `web/server.py` is the percentage view: one stdlib page, `POST /api/score` returning

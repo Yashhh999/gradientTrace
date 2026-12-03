@@ -248,6 +248,26 @@ def test_the_cut_is_one_shared_threshold():
     for key in ('operating_threshold', 'operating_threshold_source', 'tpr_at_cut'):
         assert key in source, f'the report lost {key}'
 
+def test_the_gate_scores_the_attack_slice_at_the_same_cut():
+    """Paraphrase rows are only an attack if they meet the same fixed threshold as the clean gate."""
+    cell = ROOT / "colab" / "external_gate.py"
+    tree = ast.parse(cell.read_text(encoding="utf-8"))
+    calls = [
+        n for n in ast.walk(tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+        and n.func.id == "attack_metrics"
+    ]
+    assert len(calls) == 1, f"attack_metrics is called {len(calls)} times"
+    args = calls[0].args
+    assert len(args) == 3, "attack_metrics needs (originals, paraphrases, threshold)"
+    assert isinstance(args[2], ast.Name) and args[2].id == "operating_threshold", (
+        "the attack is not cut at the shared operating_threshold: " + ast.unparse(args[2])
+    )
+    source = cell.read_text(encoding="utf-8")
+    for key in ("PARAPHRASE_NAME", "PARAPHRASE_JSONL", "SKIP_PARAPHRASE",
+                '"paraphrase_attack": paraphrase_attack'):
+        assert key in source, f"the attack table lost {key}"
+
 @needs_artifacts
 def replay():
     """Re-score the frozen gate with the shipped fusion and compare it to the report."""
@@ -300,6 +320,7 @@ def main(argv=None):
     test_at_operating_point_cuts_where_the_policy_says,
     test_the_table_shows_what_the_cut_costs,
     test_the_cut_is_one_shared_threshold,
+    test_the_gate_scores_the_attack_slice_at_the_same_cut,
     ]
     if args.replay:
         tests.append(replay)

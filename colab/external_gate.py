@@ -4,8 +4,8 @@
 # topic and matching its length, then scores humans and AI with the detector under test.
 # Headline numbers: FPR/TPR at a human-calibrated 1% threshold, AUROC, pairwise accuracy and
 # a length-bucket breakdown. The frozen dataset is pushed once and reused by later models,
-# When the paraphrase slice is present, the same run scores that attack at the same fixed cut.
-# so v2 is scored on exactly the same text.
+# so v2 is scored on exactly the same text. When the paraphrase slice is present, the same
+# run scores that attack at the same fixed cut.
 import os
 MODEL_ID = "Yashhh999/gradientTrace-v2-pilot"  # detector under test
 MODEL_LABEL = "v2-pilot"

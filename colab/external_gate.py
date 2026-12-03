@@ -809,6 +809,19 @@ if report_path.is_file():
         past_report = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         past_report = None
+if past_report is None:  # a fresh VM has no local report; the Hub copy is the only history
+    try:
+        from huggingface_hub import hf_hub_download
+
+        fetched_report = hf_hub_download(
+            repo_id=GATE_REPO, filename=report_path.name, token=token or None
+        )
+        past_report = json.loads(Path(fetched_report).read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(
+            f"[gate] no previous report on the Hub ({type(exc).__name__}); starting the history",
+            flush=True,
+        )
 attack_history = merge_attack_history(past_report, paraphrase_attack)
 
 report = {

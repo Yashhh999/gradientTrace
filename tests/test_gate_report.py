@@ -340,6 +340,7 @@ def test_a_second_attack_slice_does_not_overwrite_the_first():
     block = src[start:src.index("report_path.write_text(json.dumps(report", start)]
     assert '"paraphrase_attacks": attack_history' in block, "the report dropped the attack history"
     assert '"paraphrase_attack": paraphrase_attack' in block, "this run's own slice must stay named"
+    assert "filename=report_path.name" in src, "a fresh VM must seed the history from the Hub report"
 
 
 def test_merge_attack_history_keeps_every_slice():

@@ -21,6 +21,10 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- `colab/external_gate.py`: the report history is seeded from the Hub copy when the VM has no
+  local report, so each slice can run in its own fresh Kaggle session. Without it the merge only
+  worked within one VM and the second slice still overwrote the report with itself.
+
 - `colab/external_gate.py`: the attack-history merge never reached the report. It wrote
   `{"paraphrase_attacks": ...}` to the report path and the full report write immediately after
   replaced the file without that key, so every run dropped the history it had just built.

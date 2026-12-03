@@ -455,8 +455,22 @@ register instead of removing it. Survival says 10.6% of the originals the clean 
 escaped; the rewrites' own detections more than cover that, so `tpr@cut` rises. Two honest limits:
 this is the weak attack (same family), and the 38.4% of paraphrased reviews still missed is the
 reviews clean-slice weakness (0.3200), not evidence the attack found a gap. Do not quote this
-table as humanizer robustness; a different-family rewrite (e.g. Mistral-7B, Llama-3.1-8B) is the
-stronger slice and is still unmeasured.
+table as humanizer robustness.
+
+The different-family slice has since been measured: `external_gate_v1_paraphrase_mistral.jsonl`,
+the same 800 gate AI rows rewritten by `mistralai/Mistral-7B-Instruct-v0.3`, a family the
+detector never trained on. Same cut: news 0.8400 / 0.9286 / -0.0187, reviews 0.3950 / 0.7500 /
+-0.0781, pooled 0.6175 / 0.8793 / -0.0484. The two attacks are indistinguishable at this
+threshold: pooled `tpr@cut` 0.6162 (Qwen) against 0.6175 (Mistral), and the pooled `tpr@cut`
+cells are not independent because both were cut at the fusion bank's own fitted point. What the
+family does move is survival, 0.8944 to 0.8793 pooled and 0.8125 to 0.7500 on reviews: the
+rewrites of originals the clean gate caught escaped more often, and the news mean rose from
+0.8663 to 0.8850 while dropping on reviews (0.5924 to 0.6705 with a lower survival). Read the
+pooled `tpr@cut` gain as the reviews weakness again, not as resistance. The escape that matters
+is that 12.1% of caught originals came back under the cut, and because `tpr@cut` is floored by
+what the detector already missed, neither number says how a rewrite of a *missed* original would
+score. Treat paraphrasing as a bounded risk at this cut, not a cleared one, and re-run this table
+after any refit that moves the bank.
 
 A 2026-12-03 Kaggle run of the raw pilot reproduced the 2026-11-04 numbers to four decimals
 (news 0.9487 / 0.7925, reviews 0.9360 / 0.3650, pooled 0.9323 / 0.5887) with FPR@0.5 0.2475,
@@ -914,9 +928,9 @@ How it runs (Kaggle T4 or Colab T4, Internet on, `HF_TOKEN` with write scope):
    exec(compile(urllib.request.urlopen(url).read(), "build_paraphrase.py", "exec"), {"__name__": "__main__"})
 ```
 
-The published slice is the same-family pass and behaves as a weak attack (7.5): pooled
-`tpr@cut` 0.6162 against clean 0.5800, survival 0.8944, mean drop -0.0572. For a stronger
-slice, set `PARA_MODEL` and `OUT_NAME` in the environment before the builder runs (both are
+Both shipped slices are now measured (7.5): the same-family Qwen pass is pooled `tpr@cut`
+0.6162 at survival 0.8944, the different-family Mistral pass 0.6175 at 0.8793. A further slice
+is the same one cell with both knobs set in the environment before the builder runs (both are
 `os.environ.get` with the defaults above), e.g. `PARA_MODEL=mistralai/Mistral-7B-Instruct-v0.3`
 with `OUT_NAME=external_gate_v1_paraphrase_mistral.jsonl`, then gate that file with
 `PARAPHRASE_NAME=external_gate_v1_paraphrase_mistral`.

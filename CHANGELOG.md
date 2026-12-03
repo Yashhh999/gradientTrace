@@ -21,6 +21,14 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- Second paraphrase slice, from `mistralai/Mistral-7B-Instruct-v0.3` (a family the detector
+  never trained on) over the same 800 gate AI rows: pooled `tpr@cut` 0.6175 against the
+  same-family slice's 0.6162, clean 0.5800; survival 0.8793 pooled, 0.7500 on reviews. The two
+  attacks are indistinguishable at the fusion bank's cut, so the pooled clean-vs-attack move is
+  the reviews weakness, not robustness. The different family does lower survival on reviews and
+  lowers the pooled mean drop from -0.0572 to -0.0484. Recorded in AGENTS 7.5/7.11. No clean
+  number moved.
+
 - `colab/build_paraphrase.py`: `PARA_MODEL` and `OUT_NAME` now read from the environment
   (`os.environ.get`, defaults unchanged), so a second-family slice can be built from the paste
   cell without a checkout: `PARA_MODEL=mistralai/Mistral-7B-Instruct-v0.3` with

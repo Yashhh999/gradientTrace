@@ -21,6 +21,11 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- A first generator-panel member landed: `external_gate_mistral_7b` (Mistral-7B-Instruct-v0.3,
+  150/genre over news and reviews, raw) at pooled AUROC 0.9812 / TPR@1% 0.8267 against 0.5887
+  for the Qwen2.5-3B holdout under the same detector. Both families are held out; the 24-point
+  gap is the generator. README and AGENTS 7.5 now say to quote TPR@1% per family.
+
 - `colab/external_gate.py`: `28b8e10` had replaced the `generate_missing(humans, frozen)` call
   rather than preceding it, so the panel run generated nothing and still scored and pushed a
   report with `n_ai: 0` (300 humans, 300 missing pairs). The call is restored, and `require_ai`

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gradientTrace · AI-text detector</title>
+<style>
+  :root { --bg:#0b0f14; --card:#121a23; --line:#22303d; --text:#e6edf3; --muted:#8b98a5;
+          --accent:#4ade80; --warn:#f87171; --det:#64748b; --mono:ui-monospace,SFMono-Regular,Consolas,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:16px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:40px 20px 64px; }
+  h1 { margin:0; font-size:26px; letter-spacing:-0.02em; }
+  h1 span { color:var(--muted); font-weight:400; }
+  .sub { color:var(--muted); margin:6px 0 22px; font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+  textarea { width:100%; min-height:190px; resize:vertical; background:var(--bg); color:var(--text);
+             border:1px solid var(--line); border-radius:10px; padding:12px 14px; font:15px/1.55 inherit; }
+  textarea:focus { outline:2px solid #1d4ed8; outline-offset:1px; }
+  .row { display:flex; align-items:center; gap:10px; margin-top:12px; flex-wrap:wrap; }
+  .count { color:var(--muted); font:13px var(--mono); margin-right:auto; }
+  button { cursor:pointer; border:1px solid var(--line); background:#1b2733; color:var(--text);
+           border-radius:9px; padding:9px 14px; font-size:14px; }
+  button:hover { border-color:#3a4a5c; }
+  button.primary { background:#2563eb; border-color:#2563eb; font-weight:600; }
+  button.primary:disabled { opacity:.6; cursor:progress; }
+  button.ghost { background:transparent; color:var(--muted); font-size:13px; padding:6px 10px; }
+  .results { margin-top:18px; display:grid; gap:14px; grid-template-columns:1fr 1fr; }
+  @media (max-width:620px) { .results { grid-template-columns:1fr; } }
+  .metric { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .metric .label { color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.06em; }
+  .metric .value { font:600 40px/1.15 var(--mono); margin:6px 0 2px; }
+  .metric .hint { color:var(--muted); font-size:12px; }
+  .bar { position:relative; height:10px; background:#0e1620; border:1px solid var(--line);
+         border-radius:6px; margin:14px 0 6px; overflow:hidden; }
+  .bar .fill { height:100%; border-radius:5px; transition:width .18s ease; }
+  .bar .cut { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--text); opacity:.75; }
+  .scale { display:flex; justify-content:space-between; color:var(--muted); font:11px var(--mono); }
+  .badge { display:inline-block; margin-top:10px; padding:5px 10px; border-radius:999px;
+           font:600 12px var(--mono); letter-spacing:.04em; }
+  .badge.hit { background:rgba(248,113,113,.12); color:var(--warn); border:1px solid rgba(248,113,113,.4); }
+  .badge.miss { background:rgba(74,222,128,.1); color:var(--accent); border:1px solid rgba(74,222,128,.35); }
+  .err { color:var(--warn); font-size:14px; margin-top:10px; min-height:18px; }
+  footer { color:var(--muted); font-size:12px; margin-top:26px; line-height:1.7; }
+  code { font-family:var(--mono); font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>gradientTrace <span>· AI-text detector</span></h1>
+  <p class="sub">Detector logit + 30 stylometric features, fused and folded into one percentage. Decision cut: <b id="cutline">—</b>.</p>
+  <div class="card">
+    <textarea id="text" placeholder="Paste a paragraph…"></textarea>
+    <div class="row">
+      <span class="count" id="count">0 characters</span>
+      <button class="ghost" data-preset="ai">AI-style sample</button>
+      <button class="ghost" data-preset="human">Plain sample</button>
+      <button class="primary" id="go">Analyze</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+  <section class="results" id="results" hidden>
+    <div class="metric">
+      <div class="label">Fused score · the decision</div>
+      <div class="value" id="fused">—</div>
+      <div class="bar"><div class="fill" id="fusedFill" style="background:var(--accent)"></div><div class="cut" id="fusedCut"></div></div>
+      <div class="scale"><span>0%</span><span>cut</span><span>100%</span></div>
+      <div id="verdict"></div>
+    </div>
+    <div class="metric">
+      <div class="label">Detector only</div>
+      <div class="value" id="detector">—</div>
+      <div class="bar"><div class="fill" id="detFill" style="background:var(--det)"></div><div class="cut" id="detCut"></div></div>
+      <div class="scale"><span>0%</span><span>cut</span><span>100%</span></div>
+      <div class="hint" id="meta"></div>
+    </div>
+  </section>
+  <footer>
+    Percentages are the stored probabilities × 100. The cut is the published fusion's
+    operating threshold (<code>0.88096</code> = <code>88.10%</code>); a passage is flagged when the
+    fused score reaches it. Scores are evidence, not proof — short or unusually plain text
+    can read as human even when a model wrote it.
+  </footer>
+</main>
+<script>
+  const PRESETS = {
+    ai: "In today's fast-paced digital landscape, organizations must leverage cutting-edge solutions to unlock unprecedented value. By embracing a holistic approach, teams can streamline workflows, foster collaboration, and drive meaningful outcomes. It is important to note that success requires a robust framework.",
+    human: "Watering the basil before seven keeps the kitchen cool for another hour, and the cat has learned to sit exactly where the sun lands on the tiles."
+  };
+  const ta = document.getElementById('text');
+  const go = document.getElementById('go');
+  const err = document.getElementById('err');
+  const results = document.getElementById('results');
+  const count = document.getElementById('count');
+
+  function updateCount() { count.textContent = ta.value.length.toLocaleString() + ' characters'; }
+  ta.addEventListener('input', updateCount);
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () { ta.value = PRESETS[b.dataset.preset]; updateCount(); ta.focus(); });
+  });
+  ta.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') analyze(); });
+  go.addEventListener('click', analyze);
+
+  // The cut belongs on screen before the first score: pull it from the fusion itself.
+  fetch('/api/health').then(function (r) { return r.json(); }).then(function (h) {
+    if (typeof h.threshold_pct !== 'number') return;
+    document.getElementById('cutline').textContent = h.threshold_pct.toFixed(2) + '%';
+    document.getElementById('fusedCut').style.left = h.threshold_pct + '%';
+    document.getElementById('detCut').style.left = h.threshold_pct + '%';
+  }).catch(function () {});
+
+  function setBar(fillId, cutId, pctValue, cut) {
+    document.getElementById(fillId).style.width = Math.max(0, Math.min(100, pctValue)) + '%';
+    document.getElementById(cutId).style.left = Math.max(0, Math.min(100, cut)) + '%';
+  }
+
+  async function analyze() {
+    err.textContent = '';
+    go.disabled = true; go.textContent = 'Scoring…';
+    try {
+      const res = await fetch('/api/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: ta.value }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      document.getElementById('fused').textContent = data.fused_pct.toFixed(2) + '%';
+      document.getElementById('detector').textContent = data.detector_pct.toFixed(2) + '%';
+      setBar('fusedFill', 'fusedCut', data.fused_pct, data.threshold_pct);
+      setBar('detFill', 'detCut', data.detector_pct, data.threshold_pct);
+      document.getElementById('fusedFill').style.background = data.flagged ? 'var(--warn)' : 'var(--accent)';
+      const v = document.getElementById('verdict');
+      v.innerHTML = data.flagged
+        ? '<span class="badge hit">FLAGGED · at or above the cut</span>'
+        : '<span class="badge miss">below the cut · reads as human</span>';
+      const bits = [data.words + ' words', data.tokens + ' tokens'];
+      if (data.chunked) bits.push('chunked &amp; mean-pooled');
+      bits.push('cut ' + data.threshold_pct.toFixed(2) + '%');
+      document.getElementById('meta').textContent = bits.join(' · ');
+      results.hidden = false;
+    } catch (e) {
+      err.textContent = e.message || String(e);
+    } finally {
+      go.disabled = false; go.textContent = 'Analyze';
+    }
+  }
+</script>
+</body>
+</html>

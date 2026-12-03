@@ -121,7 +121,11 @@ tests/test_hybrid.py      stylometry + fold-safety tests (numpy/sklearn only)
 tests/test_hybrid_inference.py  embedding extraction and saved-fusion round trip (needs torch)
 tests/test_gate_report.py     gate report contract + the numbers docs quote; --replay rescoring
 tests/test_paraphrase_slice.py paraphrase builder contract: resume keys, no un-attacked rows
-.github/workflows/ci.yml  compileall + metric tests
+web/
+server.py percentage web UI (stdlib http.server) around HybridScorer + the published fusion
+index.html one page: fused % and detector % against the cut, drawn before the first score
+tests/test_web_app.py percentage/routing/cut-boundary contract (no model, no network)
+.github/workflows/ci.yml compileall + metric, hybrid, gate, paraphrase, and web tests
 CHANGELOG.md    append-only dated run log (all pilot and 150k gates, diagnoses, dead ends)
 ```
 
@@ -899,6 +903,29 @@ Traps, each of which produced a wrong number once:
 The builder needs a GPU and cannot run on this machine (no CUDA). The contract tests
 (tests/test_paraphrase_slice.py) run without one.
 
+### 7.12 Percentage web UI (`web/server.py`)
+
+`python web/server.py --port 8000` serves one page and one JSON endpoint. Stdlib only, so
+it runs wherever the model runs; no web framework is installed on this box and none is needed.
+
+- `GET /` page; `GET /api/health` returns the detector id and `threshold_pct` (88.1).
+- `POST /api/score {"text": "..."}` -> `fused_pct`, `detector_pct`, `threshold_pct`, `flagged`,
+  `words`, `tokens`, `chunked`. Percentages are the stored fractions x 100, nothing else:
+  the decision stays `fused >= threshold` on the raw float, so a passage at exactly 88.10%
+  is flagged and one tick below is not (tested). Never round through the displayed value.
+- The page draws the cut on both bars before the first score (from the health call), because a
+  percentage without its cut is unreadable. `DETECTOR_ID`/`FUSION_DIR`/`PORT` override the
+  defaults, so the same server can run a local fusion directory.
+- Text over 60k characters is refused with a 400 naming the limit rather than silently cut;
+  anything shorter and longer than 512 tokens is chunked by `HybridScorer` itself.
+- Two preset buttons carry measured samples (formulaic AI ~98-99% fused vs plain human-style
+  8.33%), which double as a smoke test on a fresh machine.
+
+Tests: `tests/test_web_app.py` (formatting, cut boundary, 400 paths, in-process HTTP round
+trip) needs no torch and no network. The real model is exercised by starting the server and
+scoring the presets; on 2026-12-03 it returned 98.59% fused / 99.89% detector for the
+formulaic preset and 8.33% / 58.00% for the plain one.
+
 ---
 
 ## 8. Metrics and how to report them
@@ -1022,7 +1049,7 @@ keyring is invalid), so the upload is pending a `huggingface_hub.login()`.
 
 ---
 
-## 11. Current status (2026-12-02)
+## 11. Current status (2026-12-03)
 
 Compact state of the work. The dated narrative behind every number here — all eleven pilot
 gates, the four 150k gates, and each diagnosis — is in `CHANGELOG.md`.
@@ -1046,6 +1073,14 @@ gates, the four 150k gates, and each diagnosis — is in `CHANGELOG.md`.
   6. The four cells ran `git pull --ff-only`, which aborts (exit 128) on a shallow clone
      whose branch moved - the normal state of a re-run cell. They now fetch + reset + clean.
   7. `hybrid_fusion_*` was not gitignored, so a fitted 17 MB bank could be committed.
+
+- **Release finished (2026-12-03).** Detector, fusion, and gate artifacts are on the Hub; the
+  fused gate resolves `FUSION_DIR` through it and prints the deployed cut's cost
+  (`tpr@cut` beside `fpr@cut`). Both model cards document the percentage contract, the cut
+  as 88.10%, and the failure mode that short/plain text evades (measured, not assumed).
+  `web/server.py` shows the fused percentage against the live cut. Local disk now holds only
+  the release model and its fusion: 22.2 GB of smoke checkpoints, a duplicate snapshot, the
+  Qwen generator, and the baseline detectors were deleted; the model still loads offline.
 
 - **Release model:** `Yashhh999/gradientTrace-v2-pilot` (ailow mix: 50k samples, 1 epoch, 607
   steps). Gate: news 0.9487 / TPR@1% 0.7925 / FPR@0.5 0.2475, human mean 0.2623; reviews
@@ -1139,10 +1174,14 @@ gates, the four 150k gates, and each diagnosis — is in `CHANGELOG.md`.
 # pipeline sanity (network-free, ~40 steps)
 python -m gradienttrace.train --config configs/base.yaml --smoke --max-steps 40
 
-# local tests / CI equivalent (each script is standalone; all five must pass)
-python -m compileall -q gradienttrace colab tests
+# percentage web UI (loads the released model + the published fusion)
+python web/server.py --port 8000
+
+# local tests / CI equivalent (each script is standalone; all six must pass)
+python -m compileall -q gradienttrace colab tests web
 python tests/test_metrics.py && python tests/test_hybrid.py && \
-  python tests/test_gate_report.py && python tests/test_paraphrase_slice.py
+python tests/test_gate_report.py && python tests/test_paraphrase_slice.py && \
+python tests/test_web_app.py
 # not network-free: needs torch, and test_hybrid_inference needs the saved fusion
 python tests/test_hybrid_inference.py
 # optional, slow: re-scores the frozen gate against the recorded report (~7 min CPU)

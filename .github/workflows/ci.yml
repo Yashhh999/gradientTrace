@@ -15,7 +15,7 @@ jobs:
       - name: Install lightweight test deps
         run: pip install numpy scikit-learn pyyaml
       - name: Byte-compile all modules
-        run: python -m compileall -q gradienttrace colab tests
+        run: python -m compileall -q gradienttrace colab tests web
       - name: Metrics unit tests
         run: python tests/test_metrics.py
       - name: Hybrid feature and fold-safety tests
@@ -24,3 +24,5 @@ jobs:
         run: python tests/test_gate_report.py
       - name: Paraphrase slice contract tests
         run: python tests/test_paraphrase_slice.py
+      - name: Percentage web UI contract tests
+        run: python tests/test_web_app.py

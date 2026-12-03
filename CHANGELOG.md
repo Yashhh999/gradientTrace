@@ -11,6 +11,25 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- `web/server.py` is the percentage view: one stdlib page, `POST /api/score` returning
+  `fused_pct` / `detector_pct` / `threshold_pct` / `flagged`, and the cut (88.10%) drawn on
+  both bars before the first score. The decision stays on the raw float, so a passage at
+  exactly 88.10% is flagged and one tick lower is not; text over 60k characters is a 400
+  naming the limit instead of a silent cut. Checked against the released model in the
+  browser: formulaic preset 98.59% fused / 99.89% detector, plain preset 8.33% / 58.00%.
+  `tests/test_web_app.py` covers formatting, the cut boundary, and an in-process HTTP round
+  trip without torch or network.
+
+- The local disk now holds only the release model and its fusion: deleted 22.2 GB (11.6 GB
+  of smoke checkpoints, a duplicate 1.66 GB snapshot of the release model, the 5.9 GB Qwen
+  generator, 3.37 GB of baseline detector caches, and the 160 MB v1 cache). The release model
+  still loads offline from cache and scored 90.15% on the formulaic sample afterwards.
+
+- Both model cards were rewritten around the percentage contract: the cut as 88.10%, the
+  `tpr@cut`/`fpr@cut` table, the plain-text failure mode measured here, and a pointer to
+  `web/server.py`. The main repo card now lists the frozen gate artifacts and marks its own
+  table as the v1 evaluation.
+
 - The fused gate now runs through the Hub instead of a local directory. Setting `FUSION_DIR` to
   `Yashhh999/gradientTrace-v2-pilot/fusions/stylo-ext` pulled both files, and the report records
   `operating_threshold_source: fusion` with threshold 0.88096: news 0.9491 / 0.8175 / 0.8400 /

@@ -377,13 +377,13 @@ over DDP - iteration speed beats one slightly faster job.
 
 - Scores are evidence, not proof. Expect false positives on atypical human prose.
 - Humanized/paraphrased machine text remains the hard failure mode; the
+  `test_humanized` slice exists to keep that honest, not to claim it is solved.
 
 - Both measured paraphrase slices (same-family Qwen, different-family Mistral) stay above clean
   TPR at the shipped cut (0.6162 and 0.6175 against 0.5800), but that pooled move comes from
   rewrites of reviews the clean gate already missed. Survival is what the attack takes: 10.6%
   (Qwen) and 12.1% (Mistral) of caught originals escaped. AGENTS 7.5 has the tables and the
   caveat.
-  `test_humanized` slice exists to keep that honest, not to claim it is solved.
 - A second held-out family moves the headline by nearly 24 points: `external_gate_mistral_7b`
   (Mistral-7B-Instruct-v0.3, 150/genre, raw) reaches pooled AUROC 0.9812 and TPR@1% 0.8267,
   against 0.5887 for Qwen2.5-3B under the same detector and pipeline. Both are held out from

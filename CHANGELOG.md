@@ -21,6 +21,13 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- `colab/build_paraphrase.py`: `PARA_MODEL` and `OUT_NAME` now read from the environment
+  (`os.environ.get`, defaults unchanged), so a second-family slice can be built from the paste
+  cell without a checkout: `PARA_MODEL=mistralai/Mistral-7B-Instruct-v0.3` with
+  `OUT_NAME=external_gate_v1_paraphrase_mistral.jsonl`, then gate it with
+  `PARAPHRASE_NAME=external_gate_v1_paraphrase_mistral`. The published slice still rebuilds
+  byte-for-byte. `tests/test_paraphrase_slice.py` pins both knobs.
+
 - Fixed a splice in `colab/external_gate.py` that deleted `_scorer` and `score_fused` while the
   score entry point was refactored. The cell compiled and the raw path still worked, but any run
   with `FUSION_DIR` set died with `NameError: score_fused is not defined` after the fusion had

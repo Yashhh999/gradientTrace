@@ -916,9 +916,10 @@ How it runs (Kaggle T4 or Colab T4, Internet on, `HF_TOKEN` with write scope):
 
 The published slice is the same-family pass and behaves as a weak attack (7.5): pooled
 `tpr@cut` 0.6162 against clean 0.5800, survival 0.8944, mean drop -0.0572. For a stronger
-slice, change `PARA_MODEL` and `OUT_NAME` together in `colab/build_paraphrase.py` (e.g.
-`mistralai/Mistral-7B-Instruct-v0.3` with `external_gate_v1_paraphrase_mistral.jsonl`) and
-point the gate at it with `PARAPHRASE_NAME`.
+slice, set `PARA_MODEL` and `OUT_NAME` in the environment before the builder runs (both are
+`os.environ.get` with the defaults above), e.g. `PARA_MODEL=mistralai/Mistral-7B-Instruct-v0.3`
+with `OUT_NAME=external_gate_v1_paraphrase_mistral.jsonl`, then gate that file with
+`PARAPHRASE_NAME=external_gate_v1_paraphrase_mistral`.
 
    ```
 

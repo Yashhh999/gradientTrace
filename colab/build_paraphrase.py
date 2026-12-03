@@ -13,10 +13,10 @@
 
 import os
 
-PARA_MODEL = "Qwen/Qwen2.5-3B-Instruct"  # second generator; never used in training
+PARA_MODEL = os.environ.get("PARA_MODEL", "Qwen/Qwen2.5-3B-Instruct")  # second generator; never used in training
 GATE_REPO = "Yashhh999/gradientTrace"    # where the frozen gate dataset lives
 GATE_NAME = "external_gate_v1"
-OUT_NAME = "external_gate_v1_paraphrase.jsonl"
+OUT_NAME = os.environ.get("OUT_NAME", "external_gate_v1_paraphrase.jsonl")
 REGENERATE = False   # False restores the pushed slice and adds only the missing paraphrases
 BATCH = 8
 # A fixed 256-token cap truncated the long Yelp reviews in the gate half-way. Truncation is not a

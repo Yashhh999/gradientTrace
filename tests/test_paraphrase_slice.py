@@ -90,6 +90,12 @@ def test_a_failed_rewrite_is_not_published():
     assert '"para_of": rec["id"]' in src, "published rows must name the row they came from"
 
 
+def test_a_second_family_can_be_built_from_the_paste_cell():
+    """The paste cell cannot edit the file, so the model and output name must be env knobs."""
+    src = CELL.read_text(encoding="utf-8")
+    assert 'os.environ.get("PARA_MODEL"' in src, "PARA_MODEL is pinned to one family"
+    assert 'os.environ.get("OUT_NAME"' in src, "OUT_NAME is pinned to one file"
+
 def main():
     tests = [
         test_budget_follows_the_source_length,
@@ -97,6 +103,7 @@ def main():
         test_read_rows_survives_a_half_written_line,
         test_resume_keys_are_the_published_ids,
         test_a_failed_rewrite_is_not_published,
+        test_a_second_family_can_be_built_from_the_paste_cell,
     ]
     for test in tests:
         test()

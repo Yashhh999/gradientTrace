@@ -4,6 +4,7 @@
 # topic and matching its length, then scores humans and AI with the detector under test.
 # Headline numbers: FPR/TPR at a human-calibrated 1% threshold, AUROC, pairwise accuracy and
 # a length-bucket breakdown. The frozen dataset is pushed once and reused by later models,
+# When the paraphrase slice is present, the same run scores that attack at the same fixed cut.
 # so v2 is scored on exactly the same text.
 import os
 MODEL_ID = "Yashhh999/gradientTrace-v2-pilot"  # detector under test
@@ -20,6 +21,11 @@ BATCH_SIZE = 32       # detector eval; an OOM halves it
 PUSH = True
 FUSION_DIR = os.environ.get("FUSION_DIR", "")  # local dir, or Hub owner/name[/sub]; "" = raw
 FUSION_SOURCE = FUSION_DIR
+# The adversarial half of the gate: rewrites of the gate AI rows by a second, never-trained-on
+# model. Scored only when the slice exists; build it with colab/build_paraphrase.py.
+PARAPHRASE_NAME = os.environ.get("PARAPHRASE_NAME", f"{GATE_NAME}_paraphrase")
+PARAPHRASE_JSONL = os.environ.get("PARAPHRASE_JSONL", "")  # local slice; skips the Hub pull
+SKIP_PARAPHRASE = os.environ.get("SKIP_PARAPHRASE", "0").lower() in ("1", "true", "yes")
 
 if MODEL_ID.rstrip("/") == GATE_REPO and MODEL_LABEL != "v1":
     raise SystemExit(
@@ -152,6 +158,7 @@ from sklearn.metrics import roc_auc_score, roc_curve  # noqa: E402
 from gradienttrace.config import load_config  # noqa: E402
 from gradienttrace.data import Sample, norm_text  # noqa: E402
 from gradienttrace.hybrid import HybridScorer  # noqa: E402
+from gradienttrace.metrics import attack_metrics  # noqa: E402
 from gradienttrace.evaluate import load_model_and_tokenizer, predict_probs  # noqa: E402
 from gradienttrace.runtime import detect_runtime, resolve_device  # noqa: E402
 
@@ -442,18 +449,7 @@ print(
 )
 
 
-def score(batch_size):
-    samples = [
-        Sample(
-            text=rec["text"],
-            label=int(rec["label"]),
-            generator=rec["generator"],
-            source=rec["source"],
-            prompt=rec.get("prompt") or "",
-            domain=rec["genre"],
-        )
-        for rec in records
-    ]
+def score_samples(samples, batch_size):
     try:
         if FUSION_DIR:
             return score_fused(samples, batch_size)
@@ -472,36 +468,25 @@ def score(batch_size):
         if batch_size <= 8:
             raise
         print(f"[gate] OOM at batch {batch_size}; retrying at {batch_size // 2}", flush=True)
-        return score(batch_size // 2)
+        return score_samples(samples, batch_size // 2)
 
 
-_scorer = None
-
-
-def score_fused(samples, batch_size):
-    """Fused probability from the same forward pass: the gate's detector probabilities come
-    from HybridScorer, so a fused gate and a plain gate score the identical model and text.
-    """
-    global _scorer
-    if _scorer is None:
-        # Same window policy as training and as the raw path: text longer than max_length
-        # is scored in contiguous windows instead of on its opening tokens alone.
-        _scorer = HybridScorer(
-            MODEL_ID, FUSION_DIR, device=device, batch_size=batch_size,
-            detector=(detector, det_tok), max_length=max_length, chunk=True,
+def gate_samples():
+    return [
+        Sample(
+            text=rec["text"],
+            label=int(rec["label"]),
+            generator=rec["generator"],
+            source=rec["source"],
+            prompt=rec.get("prompt") or "",
+            domain=rec["genre"],
         )
-        # A fusion fitted around detector A, applied around detector B, is a different scorer
-        # than the one that was accepted. The saved fusion names the model it belongs to.
-        fitted_for = getattr(_scorer, "detector_id", None) or MODEL_ID
-        if fitted_for.rsplit("/", 1)[-1] != MODEL_ID.rsplit("/", 1)[-1]:
-            raise SystemExit(
-                f"[gate] the fusion in {FUSION_DIR} was fitted for {fitted_for} but MODEL_ID is "
-                f"{MODEL_ID}; re-fit it (colab/fit_external.py) or score the matching checkpoint."
-            )
-        print(f"[gate] fused scorer: {len(_scorer.fusion.names)} features "
-              f"fitted for {fitted_for}, max_length {max_length}", flush=True)
-    _scorer.batch_size = batch_size
-    return _scorer.score([s.text for s in samples])["fused"]
+        for rec in records
+    ]
+
+
+def score(batch_size):
+    return score_samples(gate_samples(), batch_size)
 
 
 def resolve_fusion_dir(value):
@@ -656,6 +641,93 @@ for name, (recs, ps) in slices.items():
         y, np.asarray(ps, dtype=float), operating_threshold
     )
 
+def load_paraphrase_rows(path):
+    rows = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:  # a killed run can leave a half-written last line
+            continue
+        if (
+            rec.get("label") == 1
+            and rec.get("paraphrased")
+            and isinstance(rec.get("para_of"), str)
+            and isinstance(rec.get("text"), str)
+        ):
+            rows.append(rec)
+    return rows
+
+
+def resolve_paraphrase():
+    if SKIP_PARAPHRASE:
+        print("[gate] SKIP_PARAPHRASE is set; no attack table", flush=True)
+        return None
+    if PARAPHRASE_JSONL:
+        path = Path(PARAPHRASE_JSONL)
+        if not path.is_file():
+            print(f"[gate] PARAPHRASE_JSONL {PARAPHRASE_JSONL!r} is not a file; skipping the attack table", flush=True)
+            return None
+        return path
+    local = out_dir / f"{PARAPHRASE_NAME}.jsonl"
+    if local.is_file():
+        return local
+    try:
+        from huggingface_hub import hf_hub_download
+
+        fetched = hf_hub_download(
+            repo_id=GATE_REPO,
+            filename=f"{PARAPHRASE_NAME}.jsonl",
+            token=os.environ.get("HF_TOKEN") or None,
+        )
+        local.write_text(Path(fetched).read_text(encoding="utf-8"), encoding="utf-8")
+        return local
+    except Exception as exc:
+        print(
+            f"[gate] no attack slice at {GATE_REPO}/{PARAPHRASE_NAME}.jsonl ({type(exc).__name__});"
+            " skipping the attack table - build it with colab/build_paraphrase.py",
+            flush=True,
+        )
+        return None
+
+
+paraphrase_attack = None
+_para_path = resolve_paraphrase()
+if _para_path is not None:
+    para_rows = load_paraphrase_rows(_para_path)
+    if para_rows:
+        stage(f"scoring {len(para_rows)} paraphrased AI rows from {_para_path.name}")
+        para_probs = score_samples(
+            [
+                Sample(
+                    text=rec["text"],
+                    label=1,
+                    generator=rec.get("generator") or "paraphrase",
+                    source="paraphrase",
+                    prompt=rec.get("prompt") or "",
+                    domain=rec.get("genre") or "",
+                )
+                for rec in para_rows
+            ],
+            BATCH_SIZE,
+        )
+        originals = {rec["id"]: float(p) for rec, p in zip(records, probs) if int(rec["label"]) == 1}
+        paraphrase_attack = attack_metrics(
+            originals,
+            [
+                {"para_of": rec["para_of"], "genre": rec.get("genre"), "prob": float(p)}
+                for rec, p in zip(para_rows, para_probs)
+            ],
+            operating_threshold,
+        )
+        paraphrase_attack["slice"] = _para_path.name
+        paraphrase_attack["clean_pooled_tpr_at_cut"] = metrics["pooled"]["tpr_at_cut"]["tpr"]
+    else:
+        print(f"[gate] {_para_path.name} has no paraphrased AI rows; skipping the attack table", flush=True)
+
+
 report = {
     "model": MODEL_ID,
     "model_label": MODEL_LABEL,
@@ -671,6 +743,7 @@ report = {
     "operating_threshold": operating_threshold,
     "operating_threshold_source": threshold_source,
     "metrics": metrics,
+    "paraphrase_attack": paraphrase_attack,
 }
 report_path.write_text(json.dumps(report, indent=2, default=float), encoding="utf-8")
 
@@ -705,6 +778,31 @@ print(
     " the distance between the two is what that per-slice optimum was buying.",
     flush=True,
 )
+
+if paraphrase_attack is not None:
+    print(
+        f"\n[gate] attack slice {paraphrase_attack['slice']}: rewrites of AI rows at the same cut"
+        f" {operating_threshold:.4f} (clean pooled tpr@cut {fmt4(paraphrase_attack['clean_pooled_tpr_at_cut'])})",
+        flush=True,
+    )
+    print(
+        f"[gate] {'slice':10s} {'n':>5s} {'tpr@cut':>8s} {'survival':>9s} {'mean drop':>9s}",
+        flush=True,
+    )
+    attack_rows = [("pooled", paraphrase_attack)] + sorted(paraphrase_attack["slices"].items())
+    for name, block in attack_rows:
+        print(
+            f"[gate] {name:10s} {block['n']:5d} {fmt4(block['tpr_at_cut']):>8s}"
+            f" {fmt4(block['survival_at_cut']):>9s} {fmt4(block['mean_drop']):>9s}",
+            flush=True,
+        )
+    print(
+        "[gate] tpr@cut on the attack slice is the share of rewrites still flagged at the gate's"
+        " own threshold, directly comparable to the clean tpr@cut above; survival conditions on"
+        " originals the clean gate caught, and mean drop is the probability the rewrite gave back."
+        " A low clean tpr makes the attack table look robust for the wrong reason.",
+        flush=True,
+    )
 
 if PUSH and api is not None:
     for path, dest, message in (

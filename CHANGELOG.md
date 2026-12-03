@@ -11,6 +11,17 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- The gate now scores the paraphrase attack slice in the same run. `colab/external_gate.py`
+  resolves `external_gate_v1_paraphrase.jsonl` (Hub, or `PARAPHRASE_JSONL` for a local file),
+  scores the rewrites at the same frozen cut, and reports per-genre `tpr@cut` plus
+  `survival_at_cut` - the share of caught originals that stay caught - with
+  `n_missing_original` instead of guessing unpaired rows. `SKIP_PARAPHRASE=1` turns it off; a
+  missing slice prints a skip and the clean table is unchanged. The aggregation lives in
+  `gradienttrace/metrics.py::attack_metrics` and is pure, so
+  `tests/test_metrics.py` pins pairing, per-genre slices, the cut boundary, and empty input
+  without torch. No accepted number moved: the slice itself is still built by
+  `colab/build_paraphrase.py` on a GPU, and until it is on the Hub the gate prints the skip.
+
 - `web/server.py` is the percentage view: one stdlib page, `POST /api/score` returning
   `fused_pct` / `detector_pct` / `threshold_pct` / `flagged`, and the cut (88.10%) drawn on
   both bars before the first score. The decision stays on the raw float, so a passage at

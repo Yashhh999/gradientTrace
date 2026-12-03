@@ -419,6 +419,10 @@ The acceptance test. It builds a **frozen** matched dataset and scores any detec
 - Metrics per genre and pooled: AUROC, TPR at a human-calibrated 1% FPR (headline), TPR/FPR at
   0.5, pairwise accuracy, length-matched AUROC, length buckets, and the deployed cut's own
   `tpr@cut` / `fpr@cut` pair, so a TPR is never printed without the FPR it spends.
+- When the paraphrase slice is on the Hub (or `PARAPHRASE_JSONL` names a local file) the same run
+  scores that attack too: pooled and per-genre `tpr@cut` on the rewrites plus `survival_at_cut`,
+  which conditions on the originals the clean gate caught. Attack success is its complement.
+  `SKIP_PARAPHRASE=1` disables it, and a missing slice is a printed skip, never a silent zero.
 - Two numbers hide behind "TPR at 1% FPR" and the report prints both, so they are never
   interchanged. `tpr@1%` (`at_1pct_fpr`) lets *each slice* pick its own cut
   from its own labels, then counts AI above it: the best point that slice's own AI population could
@@ -450,6 +454,9 @@ now asserts the fixed source is present before it scores anything.
 To gate a new model: set `MODEL_ID` and `MODEL_LABEL`, keep `GATE_NAME="external_gate_v1"`,
 `REGENERATE=False`, `PUSH=True`. Do not regenerate the dataset between model comparisons.
 `PUSH=False` on a fresh VM would regenerate all AI text — expensive and not comparable.
+Attack slice: `PARAPHRASE_NAME` (default `external_gate_v1_paraphrase`), `PARAPHRASE_JSONL` for a
+local file, `SKIP_PARAPHRASE=1` to skip. Build it once with `colab/build_paraphrase.py`; the gate
+never regenerates it.
 
 A fresh Kaggle cell should clone, then guard on the source it fetched before it spends a GPU:
 ```pythonsrc = open(os.path.join(DST, "colab", "external_gate.py"), encoding="utf-8").read()if "operating_threshold" not in src:    raise SystemExit("the clone predates the harness fixes; push first")exec(compile(src, "external_gate.py", "exec"), {"__name__": "__main__"})```
@@ -884,7 +891,7 @@ How it runs (Kaggle T4 or Colab T4, Internet on, `HF_TOKEN` with write scope):
    regenerating 400 rows and pushing duplicates.
 2. `PARA_MODEL` is `Qwen/Qwen2.5-3B-Instruct` - the gate’s own generator, which keeps the attack
    comparable to the released numbers. A frontier paraphraser is a separate, stronger slice.
-3. Scoring it is a later step (7.5, `PARAPHRASE_NAME`): the paraphrase rows are scored against the
+3. Scoring happens in 7.5 (`PARAPHRASE_NAME`), automatically once the slice is on the Hub: the rows are scored against the
    frozen human half and cut at the same pooled 1%-FPR threshold, so TPR is directly comparable.
 
 Traps, each of which produced a wrong number once:

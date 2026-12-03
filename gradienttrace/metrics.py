@@ -59,3 +59,63 @@ def sliced_report(y_true, probs, slices: dict[str, np.ndarray]) -> dict[str, dic
             mask = values == value
             report[f"{name}:{value}"] = binary_detection_metrics(y[mask], p[mask])
     return report
+
+
+
+def _attack_block(pairs: list[tuple[float, float]], threshold: float) -> dict:
+    """One attack slice: pairs are (original AI probability, rewritten probability).
+
+    tpr_at_cut is measured at the gate's own fixed threshold, so it is directly comparable to
+    the clean TPR reported for the same slice. survival_at_cut conditions on the originals the
+    detector caught: it asks what fraction of a caught passage stays caught after the rewrite.
+    Attack success is its complement, and it is only meaningful where survival is defined.
+    """
+    n = len(pairs)
+    if n == 0:
+        return {
+            "n": 0, "tpr_at_cut": None, "survival_at_cut": None,
+            "mean_original": None, "mean_paraphrase": None, "mean_drop": None,
+        }
+    orig = [o for o, _ in pairs]
+    para = [p for _, p in pairs]
+    caught = [(o, p) for o, p in pairs if o >= threshold]
+    return {
+        "n": n,
+        "tpr_at_cut": float(sum(p >= threshold for p in para) / n),
+        "survival_at_cut": (
+            float(sum(p >= threshold for _, p in caught) / len(caught)) if caught else None
+        ),
+        "mean_original": float(np.mean(orig)),
+        "mean_paraphrase": float(np.mean(para)),
+        "mean_drop": float(np.mean(orig) - np.mean(para)),
+    }
+
+
+def attack_metrics(originals: dict[str, float], paraphrases: list[dict], threshold: float) -> dict:
+    """Score a paraphrase attack slice against the frozen gate's operating threshold.
+
+    originals maps gate row id -> detector probability on the untouched AI text. Each
+    paraphrase row carries para_of (the original id) and prob (the rewritten text's
+    probability); genre is optional and slices the table the same way the gate does. A
+    rewrite whose original is absent is counted as missing, never guessed: an unpaired row
+    must not silently enter the attack table as a success or a failure.
+    """
+    pooled: list[tuple[float, float]] = []
+    by_genre: dict[str, list[tuple[float, float]]] = {}
+    missing = 0
+    for row in paraphrases:
+        parent = row.get("para_of")
+        prob = row.get("prob")
+        if not isinstance(parent, str) or parent not in originals or prob is None:
+            missing += 1
+            continue
+        pair = (float(originals[parent]), float(prob))
+        pooled.append(pair)
+        genre = row.get("genre")
+        if isinstance(genre, str):
+            by_genre.setdefault(genre, []).append(pair)
+    out = {"threshold": float(threshold), "n_missing_original": missing}
+    out.update(_attack_block(pooled, threshold))
+    out["slices"] = {name: _attack_block(ps, threshold) for name, ps in sorted(by_genre.items())}
+    return out
+

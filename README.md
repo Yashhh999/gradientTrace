@@ -26,6 +26,8 @@ Robustness to unseen generators and paraphrasing comes from four things, all enf
    encoder detector.
 4. **Sliced metrics** - AUROC and TPR@1%FPR per generator and domain, not one
    aggregate number.
+ The gate also scores the paraphrase slice at the same fixed cut and prints
+ `tpr@cut` and survival next to the clean table.
 
 ## Architecture
 

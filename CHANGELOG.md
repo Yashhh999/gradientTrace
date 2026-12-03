@@ -11,6 +11,13 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- Published the accepted fusion to the Hub at `Yashhh999/gradientTrace-v2-pilot/fusions/stylo-ext`
+  (2026-12-03). `colab/ship_fusion.py` validated it, uploaded `fusion.json` and the 17.4 MB
+  `bank.npz`, re-downloaded them and confirmed the round trip is byte-identical
+  (`c3862c4197ee22bf` / `d469e93095d346e8`). The gate resolved that id through
+  `resolve_fusion_dir` and read back 36 raw columns, the 31 named ones, `k=8`, threshold
+  0.88096, so the -ext numbers in AGENTS.md 7.5 are now reproducible without the local fit.
+
 - First real acceptance run on Kaggle, and it was the wrong code. The raw pilot reproduced
   the 2026-11-04 figures to four decimals (news 0.9487 / 0.7925, reviews 0.9360 / 0.3650,
   pooled 0.9323 / 0.5887; FPR@0.5 0.2475 / 0.1375 / 0.1925), but the table had no tpr@cut

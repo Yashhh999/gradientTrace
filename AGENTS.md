@@ -945,14 +945,18 @@ model, `eval_report.json`, `data_manifest.json`, and a generated model card. Wit
 `checkpoint_strategy: checkpoint`, each save replaces `last-checkpoint/` (optimizer + scheduler
 state, ~4.4–5 GB per push).
 
-**The accepted fusion is not on the Hub yet, but publishing it is one cell.**
-`hybrid_fusion_external/` (`fusion.json` + a 17 MB `bank.npz`) is fitted locally by
-`colab/fit_external.py` and gitignored, so the released -ext numbers (§7.5) cannot be reproduced by
-anyone who has not re-run that fit. `colab/ship_fusion.py` closes the gap: it validates the artifact
-(feature names against coefficient widths, bank row counts, 0/1 labels, a threshold that is
-a probability, a named detector), uploads both files, re-downloads them, and refuses to
-report success unless the round trip is byte-identical:
+**The accepted fusion is on the Hub** at `Yashhh999/gradientTrace-v2-pilot/fusions/stylo-ext`, published on 2026-12-03
+and verified byte-identical to `hybrid_fusion_external/`.
 
+The local fit is still gitignored, and `colab/ship_fusion.py` still validates an artifact before
+it uploads it (feature names against coefficient widths, bank row counts, 0/1 labels, a
+threshold that is a probability, a named detector), then re-downloads and refuses to report
+success unless the round trip is byte-identical. The Hub copies hash the same as the local fit:
+`c3862c4197ee22bf` for `fusion.json`, `d469e93095d346e8` for `bank.npz`. The artifact
+holds 36 raw stylometric columns and applies the 31 named ones, `k=8`, threshold 0.88096, so
+nobody has to re-run the fit to reproduce the -ext numbers in 7.5.
+
+Then point the gate at it:
 ```bash
 python colab/ship_fusion.py            # PUSH=0 validates only
 REPO_ID=... SUBFOLDER=fusions/stylo-ext python colab/ship_fusion.py

@@ -893,6 +893,12 @@ How it runs (Kaggle T4 or Colab T4, Internet on, `HF_TOKEN` with write scope):
    comparable to the released numbers. A frontier paraphraser is a separate, stronger slice.
 3. Scoring happens in 7.5 (`PARAPHRASE_NAME`), automatically once the slice is on the Hub: the rows are scored against the
    frozen human half and cut at the same pooled 1%-FPR threshold, so TPR is directly comparable.
+   If the cell is not in your checkout, load it instead of copying: 
+   ```python
+   import urllib.request
+   url = "https://raw.githubusercontent.com/Yashhh999/gradientTrace/main/colab/build_paraphrase.py"
+   exec(compile(urllib.request.urlopen(url).read(), "build_paraphrase.py", "exec"), {"__name__": "__main__"})
+   ```
 
 Traps, each of which produced a wrong number once:
 

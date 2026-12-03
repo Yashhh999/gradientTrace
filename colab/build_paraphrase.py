@@ -1,9 +1,10 @@
 # gradientTrace - paraphrase attack slice for the frozen gate (paste this whole file into one cell)
 # Kaggle: Accelerator > GPU T4 x2, Internet > On. Colab: Runtime > Change runtime type > T4 GPU.
 # Takes the frozen gate's AI rows, has a second (never-trained-on) model paraphrase each one, and
-# pushes the result as a new JSONL next to the frozen dataset. Scoring it is a later step: it is
-# the adversarial half of the gate, so a detector's paraphrase robustness is measured with the same
-# headline metric (TPR at a human-calibrated 1% FPR), never by generation fluency.
+# pushes the result as a new JSONL next to the frozen dataset. external_gate.py then scores it
+# automatically (PARAPHRASE_NAME) at the same frozen cut and prints tpr@cut / survival, so a
+# detector is measured for paraphrase robustness with the same headline metric, never by
+# generation fluency.
 #
 # Paraphrase it as an *edit pass*, not a completion: the model only rewrites, it never composes,
 # so the output keeps the human's facts and length while the attack tooling (RAID's synonym /

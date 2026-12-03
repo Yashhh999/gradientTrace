@@ -22,6 +22,8 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   without torch, and `tests/test_gate_report.py` asserts the gate passes the shared
   `operating_threshold` to it. No accepted number moved: the slice itself is still built by
   `colab/build_paraphrase.py` on a GPU, and until it is on the Hub the gate prints the skip.
+  The cell itself is standalone (no repo imports), so 7.11 now shows a one-line
+  loader for a fresh VM that has no checkout.
 
 - `web/server.py` is the percentage view: one stdlib page, `POST /api/score` returning
   `fused_pct` / `detector_pct` / `threshold_pct` / `flagged`, and the cut (88.10%) drawn on

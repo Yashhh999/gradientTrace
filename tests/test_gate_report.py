@@ -423,6 +423,16 @@ def test_require_ai_refuses_a_report_without_ai_rows():
     else:
         raise AssertionError("a report with no AI rows must abort")
 
+def test_a_7b_panel_member_shards_across_the_two_gpus():
+    """A 7B member in fp16 is 15.2 GB; unsharded it OOM'd a 16 GB T4 during prefill."""
+    src = (ROOT / "colab" / "external_gate.py").read_text(encoding="utf-8")
+    assert 'GEN_DEVICE_MAP = os.environ.get("GEN_DEVICE_MAP", "auto")' in src
+    assert src.count('device_map="auto"') == 1
+    assert 'GEN_DEVICE_MAP.lower() == "auto" and torch.cuda.device_count() > 1' in src
+    assert 'gen_dev = gen_model.device' in src
+    assert src.index('gen_dev = gen_model.device') < src.index('.to(gen_dev)')
+    assert 'find_spec("accelerate")' in src, "a missing accelerate must fall back to one card"
+
 @needs_artifacts
 def replay():
     """Re-score the frozen gate with the shipped fusion and compare it to the report."""
@@ -483,6 +493,7 @@ def main(argv=None):
     test_merge_attack_history_keeps_every_slice,
     test_the_gate_still_generates_the_ai_half,
     test_require_ai_refuses_a_report_without_ai_rows,
+    test_a_7b_panel_member_shards_across_the_two_gpus,
     test_a_frozen_gate_cannot_be_relabelled_by_gen_model,
     ]
     if args.replay:

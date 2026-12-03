@@ -513,6 +513,14 @@ the 6290 `mistral` and 6368 `mistral-chat` RAID rows never reach training. The Q
 the model. Read TPR@1% per family and quote the family: a single headline number is a property of
 the holdout you happened to pick.
 
+Correction (2026-12-03): the Qwen2.5-7B panel member OOM'd during prefill on a single 16 GB T4.
+15.2 GB of fp16 weights leave under a gigabyte for activations, so no batch size saves it; the
+gate died inside the MLP forward. `GEN_DEVICE_MAP` (default `auto`) now lets accelerate split the
+layers across Kaggle's two T4s, the inputs move to `gen_model.device`, and the gate prints
+`[gate] generator on ... GPUs, device_map=...` before the first batch so the path taken is
+visible. Pinned by `test_a_7b_panel_member_shards_across_the_two_gpus`. A member larger than one
+card is a sharding question, not a batch question.
+
 Correction (2026-12-03): `28b8e10` wired the provenance guard by replacing the line it anchored
 on, `generate_missing(humans, frozen)`, so generation stopped happening while the gate still
 scored and pushed a report with `n_ai: 0` on 300 human rows. The call is restored and

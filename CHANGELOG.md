@@ -21,6 +21,13 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- A 7B generator panel member (`Qwen2.5-7B-Instruct`) OOM'd on a 16 GB Kaggle T4 during
+  prefill: 15.2 GB of fp16 weights leave no room for activations at any batch size. The new
+  `GEN_DEVICE_MAP` knob (default `auto`) lets accelerate shard the layers across Kaggle's two
+  T4s, inputs move to `gen_model.device`, and the gate prints `[gate] generator on ...` with the
+  GPU count. A partial dataset is untouched by the failure: it died before the first 200-row
+  push, so the Hub held no `external_gate_qwen_7b*` files.
+
 - A first generator-panel member landed: `external_gate_mistral_7b` (Mistral-7B-Instruct-v0.3,
   150/genre over news and reviews, raw) at pooled AUROC 0.9812 / TPR@1% 0.8267 against 0.5887
   for the Qwen2.5-3B holdout under the same detector. Both families are held out; the 24-point

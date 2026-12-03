@@ -16,6 +16,7 @@ GATE_REPO = "Yashhh999/gradientTrace"   # where the frozen gate dataset lives
 GATE_NAME = os.environ.get("GATE_NAME", "external_gate_v1") # frozen file stem; a panel member sets its own
 N_PER_GENRE = int(os.environ.get("N_PER_GENRE", "400"))
 GEN_BATCH = 8
+GEN_DEVICE_MAP = os.environ.get("GEN_DEVICE_MAP", "auto") # auto splits a 7B member over two T4s
 TEMPERATURE = 0.8
 TOP_P = 0.9
 REGENERATE = False    # True rebuilds and re-pushes the frozen JSONL
@@ -349,9 +350,28 @@ def generate_missing(humans, frozen):
     tok = AutoTokenizer.from_pretrained(GEN_MODEL, padding_side="left")
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    gen_model = AutoModelForCausalLM.from_pretrained(GEN_MODEL, torch_dtype=torch.float16)
-    gen_model.to(device)
+
+    shard = GEN_DEVICE_MAP.lower() == "auto" and torch.cuda.device_count() > 1
+    if shard:
+        from importlib.util import find_spec
+
+        shard = find_spec("accelerate") is not None
+    if shard:
+        # a 7B member in fp16 is 15.2 GB, which leaves no room for activations on one 16 GB T4;
+        # Kaggle gives two, so let accelerate split the layers instead of scoring an OOM
+        gen_model = AutoModelForCausalLM.from_pretrained(
+            GEN_MODEL, torch_dtype=torch.float16, device_map="auto"
+        )
+    else:
+        gen_model = AutoModelForCausalLM.from_pretrained(GEN_MODEL, torch_dtype=torch.float16)
+        gen_model.to(device)
     gen_model.eval()
+    gen_dev = gen_model.device
+    print(
+        f"[gate] generator on {gen_dev}: {torch.cuda.device_count()} GPUs, sharded={shard},"
+        f" device_map={GEN_DEVICE_MAP}",
+        flush=True,
+    )
     torch.manual_seed(0)
     try:
         with gate_path.open("a", encoding="utf-8") as fh:
@@ -364,7 +384,7 @@ def generate_missing(humans, frozen):
                     padding=True,
                     truncation=True,
                     max_length=1024,
-                ).to(device)
+                ).to(gen_dev)
                 target_tokens = max(
                     len(tok.encode(rec["text"], add_special_tokens=False)) for rec in batch
                 )

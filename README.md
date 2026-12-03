@@ -377,6 +377,10 @@ over DDP - iteration speed beats one slightly faster job.
 
 - Scores are evidence, not proof. Expect false positives on atypical human prose.
 - Humanized/paraphrased machine text remains the hard failure mode; the
+
+- The published paraphrase slice is a same-family edit pass and does not evade on net
+  (pooled `tpr@cut` 0.6162 against clean 0.5800); a different-family humanizer is still
+  unmeasured. AGENTS 7.5 has the per-genre table and the caveat.
   `test_humanized` slice exists to keep that honest, not to claim it is solved.
 - A detector trained today degrades against next quarter's generators. Keep the
   `ai_frontier` slice fresh and retrain on a schedule; keep an eval set that

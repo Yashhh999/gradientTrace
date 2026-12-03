@@ -444,6 +444,20 @@ was calibrated on, and that is the honest cost of one global cut. The cell print
 beside `tpr@cut` for the same reason. Quote the FPR next to any single-number TPR claim from this
 artifact.
 
+The paraphrase attack has been measured end to end (2026-12-03). The slice
+`external_gate_v1_paraphrase.jsonl` holds 800 rows: every gate AI row rewritten by an edit pass
+from `Qwen/Qwen2.5-3B-Instruct`, the gate's own generator family, under a same-length, same-facts
+prompt. At the same 0.8810 cut, per genre and pooled (`tpr@cut` / survival / mean drop): news
+0.8375 / 0.9256 / -0.0333, reviews 0.3950 / 0.8125 / -0.0810, pooled 0.6162 / 0.8944 / -0.0572,
+against clean pooled `tpr@cut` 0.5800. The rewrite does not evade on net: it is flagged more
+often than the text it rewrote (negative drop), because a same-family edit pass adds the model's
+register instead of removing it. Survival says 10.6% of the originals the clean gate caught
+escaped; the rewrites' own detections more than cover that, so `tpr@cut` rises. Two honest limits:
+this is the weak attack (same family), and the 38.4% of paraphrased reviews still missed is the
+reviews clean-slice weakness (0.3200), not evidence the attack found a gap. Do not quote this
+table as humanizer robustness; a different-family rewrite (e.g. Mistral-7B, Llama-3.1-8B) is the
+stronger slice and is still unmeasured.
+
 A 2026-12-03 Kaggle run of the raw pilot reproduced the 2026-11-04 numbers to four decimals
 (news 0.9487 / 0.7925, reviews 0.9360 / 0.3650, pooled 0.9323 / 0.5887) with FPR@0.5 0.2475,
 0.1375 and 0.1925. It also proved a trap: that run printed the old header, without a
@@ -898,6 +912,14 @@ How it runs (Kaggle T4 or Colab T4, Internet on, `HF_TOKEN` with write scope):
    import urllib.request
    url = "https://raw.githubusercontent.com/Yashhh999/gradientTrace/main/colab/build_paraphrase.py"
    exec(compile(urllib.request.urlopen(url).read(), "build_paraphrase.py", "exec"), {"__name__": "__main__"})
+```
+
+The published slice is the same-family pass and behaves as a weak attack (7.5): pooled
+`tpr@cut` 0.6162 against clean 0.5800, survival 0.8944, mean drop -0.0572. For a stronger
+slice, change `PARA_MODEL` and `OUT_NAME` together in `colab/build_paraphrase.py` (e.g.
+`mistralai/Mistral-7B-Instruct-v0.3` with `external_gate_v1_paraphrase_mistral.jsonl`) and
+point the gate at it with `PARAPHRASE_NAME`.
+
    ```
 
 Traps, each of which produced a wrong number once:

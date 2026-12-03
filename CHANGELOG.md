@@ -9,6 +9,16 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ---
 
+- First paraphrase-attack measurement, from the 2026-12-03 Kaggle run that built
+  `external_gate_v1_paraphrase.jsonl` (800 rows, Qwen2.5-3B edit pass on the gate's own AI rows)
+  and scored it in the same gate run. At the shipped 0.8810 cut: pooled `tpr@cut` 0.6162 against
+  clean 0.5800, survival 0.8944, mean drop -0.0572; news 0.8375 / 0.9256 / -0.0333, reviews
+  0.3950 / 0.8125 / -0.0810. The same-family rewrite does not evade on net - it is flagged more
+  often than the text it rewrote, so the negative drop is the attack adding register, not
+  removing it. Survival (10.6% of caught originals escaped) is the number to pair with the clean
+  TPR; this is the weak attack and a different-family humanizer is still unmeasured. No clean
+  number moved. AGENTS 7.5/7.11 carry the table and the caveat.
+
 ## 2026-12-03
 
 - Fixed a splice in `colab/external_gate.py` that deleted `_scorer` and `score_fused` while the

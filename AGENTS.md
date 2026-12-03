@@ -502,16 +502,34 @@ that. Do not set `FUSION_DIR` for a panel run: the fusion bank's cut is fitted f
 Qwen population, so a new family is scored raw at its own pooled 1%-FPR quantile, which is the
 comparable number. Read TPR@1% per family, never pooled across families.
 
-A first panel member was measured on 2026-12-03: `external_gate_mistral_7b`, 150 per genre over
-`news` and `reviews` (300 complete pairs), `GEN_MODEL=mistralai/Mistral-7B-Instruct-v0.3`, raw
-(no `FUSION_DIR`), threshold at the pooled-human 1% quantile 0.98289. Pooled AUROC 0.9812,
-TPR@1% 0.8267, TPR@cut 0.8267 at FPR@cut 0.0100; news 0.9765 / 0.8600 / 0.9067, reviews 0.9897 /
-0.7800 / 0.7467. The family is genuinely held out: `gradienttrace/data.py` diverts every row whose
-`generator` matches a held-out prefix into the OOD pool before the training pools are filled, so
-the 6290 `mistral` and 6368 `mistral-chat` RAID rows never reach training. The Qwen holdout scores
-0.5887 under the same detector, pipeline and raw path, so the 24-point gap is the generator, not
-the model. Read TPR@1% per family and quote the family: a single headline number is a property of
-the holdout you happened to pick.
+Three panel members are measured as of 2026-12-03. The two 150-per-genre panel members are
+directly comparable; the shipped gate is the published 400-per-genre run, whose human stream is a
+superset of the 150-per-genre sample:
+
+| member | `GEN_MODEL` | decision | population | pooled AUROC | TPR@1% |
+|---|---|---|---|---|---|
+| `external_gate_mistral_7b` | `mistralai/Mistral-7B-Instruct-v0.3` | raw | 150/genre | 0.9812 | 0.8267 |
+| `external_gate_qwen_7b` | `Qwen/Qwen2.5-7B-Instruct` | raw | 150/genre | 0.9519 | 0.7000 |
+| `external_gate_v1` (shipped) | `Qwen/Qwen2.5-3B-Instruct` | fused | 400/genre | 0.9421 | 0.5863 |
+| `external_gate_v1` raw | `Qwen/Qwen2.5-3B-Instruct` | raw | 400/genre | 0.9323 | 0.5887 |
+
+Each layout scores at its own pooled-human 1%-FPR quantile, so the panel cuts differ in the fourth
+decimal (0.98289 Mistral, 0.98321 Qwen-7B). The raw shipped-gate line is
+`external_gate_v1_report_v2-pilot-ailow`, the same 1600 rows scored without the fusion; fusion buys
+0.0024 at 1% FPR (0.5863 against 0.5887), so the raw 0.5887 is the number to put against the two
+panel rows. The 24-point gap between that and Mistral-7B is not one effect: holding the family
+fixed and moving 3B→7B buys 11 points (0.5887→0.7000), and holding size fixed and moving
+Qwen→Mistral at 7B buys 13 (0.7000→0.8267). Roughly half of it is generator scale and half is
+generator family, so the earlier "the generator, not the model" read was wrong: it compared
+families at unequal sizes and could not separate the two.
+
+The register split is family-specific: news is 0.8600 for both 7B members, while reviews is 0.7800
+for Mistral and 0.5667 for Qwen. Qwen-7B's AI text is also shorter (median 26 words against
+Mistral's 42, 23.3% of AI rows under 20 words against 3.0% of humans), so part of its reviews loss
+may be length rather than style; the matched AUROC (0.9284 pooled against 0.9519 raw) bounds what
+the length/register match can explain. Read TPR@1% per family and quote both the family and the
+size: a single headline number is a property of the holdout you happened to pick and of the model
+size you happened to pick.
 
 Correction (2026-12-03): the Qwen2.5-7B panel member OOM'd during prefill on a single 16 GB T4.
 15.2 GB of fp16 weights leave under a gigabyte for activations, so no batch size saves it; the

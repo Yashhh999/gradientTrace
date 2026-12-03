@@ -21,6 +21,12 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- Third panel member: `external_gate_qwen_7b` (`Qwen/Qwen2.5-7B-Instruct`, 150/genre, raw),
+  pooled TPR@1% 0.7000 against Mistral-7B's 0.8267 and the Qwen-3B gate's 0.5887. The 24-point
+  shipped-vs-Mistral gap splits into ~11 points of generator scale and ~13 points of generator
+  family; `AGENTS.md` 7.5 retracts the "the generator, not the model" read, which compared
+  families at different sizes.
+
 - A 7B generator panel member (`Qwen2.5-7B-Instruct`) OOM'd on a 16 GB Kaggle T4 during
   prefill: 15.2 GB of fp16 weights leave no room for activations at any batch size. The new
   `GEN_DEVICE_MAP` knob (default `auto`) lets accelerate shard the layers across Kaggle's two

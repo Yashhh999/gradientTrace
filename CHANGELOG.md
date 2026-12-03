@@ -9,6 +9,20 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ---
 
+## 2026-12-03
+
+- First real acceptance run on Kaggle, and it was the wrong code. The raw pilot reproduced
+  the 2026-11-04 figures to four decimals (news 0.9487 / 0.7925, reviews 0.9360 / 0.3650,
+  pooled 0.9323 / 0.5887; FPR@0.5 0.2475 / 0.1375 / 0.1925), but the table had no tpr@cut
+  column and still ended "read TPR@1% first", so the clone was pre-fix: the harness repairs
+  exist only in local commits. AGENTS.md 7.5 now names that signature, and the paste cell
+  refuses to score when the fixed source is absent.
+
+- Ship the fused -ext rows, not just the detector: `python colab/ship_fusion.py` validates,
+  uploads and verifies the round trip, then set FUSION_DIR to the string it prints.
+
+- Push the six local commits before any of the above means anything.
+
 ## 2026-12-02
 
 - **Harness audit: seven defects, no accepted number moved (2026-12-02).** Reviewed the shipped

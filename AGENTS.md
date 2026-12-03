@@ -433,10 +433,19 @@ and is underspent on reviews, but news spends 1.5%: the gate news humans are har
 bank humans the threshold was calibrated on, and that is the honest cost of one global cut.
 Quote the FPR next to any single-number TPR claim from this artifact.
 
+A 2026-12-03 Kaggle run of the raw pilot reproduced the 2026-11-04 numbers to four decimals
+(news 0.9487 / 0.7925, reviews 0.9360 / 0.3650, pooled 0.9323 / 0.5887) with FPR@0.5 0.2475,
+0.1375 and 0.1925. It also proved a trap: that run printed the old header, without a
+tpr@cut column and ending "read TPR@1% first", because the clone was still pre-fix. Treat a
+report with no operating_threshold as evidence of stale code, not a result; the paste cell
+now asserts the fixed source is present before it scores anything.
+
 To gate a new model: set `MODEL_ID` and `MODEL_LABEL`, keep `GATE_NAME="external_gate_v1"`,
 `REGENERATE=False`, `PUSH=True`. Do not regenerate the dataset between model comparisons.
 `PUSH=False` on a fresh VM would regenerate all AI text — expensive and not comparable.
 
+A fresh Kaggle cell should clone, then guard on the source it fetched before it spends a GPU:
+```pythonsrc = open(os.path.join(DST, "colab", "external_gate.py"), encoding="utf-8").read()if "operating_threshold" not in src:    raise SystemExit("the clone predates the harness fixes; push first")exec(compile(src, "external_gate.py", "exec"), {"__name__": "__main__"})```
 Recorded baseline (`external_gate_v1_report_v1.json`, 2026-10-31):
 
 | slice | n per class | AUROC | TPR@1% FPR | FPR@0.5 | pairwise | matched AUROC |

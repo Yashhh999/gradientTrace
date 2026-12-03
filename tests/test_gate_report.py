@@ -280,6 +280,56 @@ def test_the_fused_path_survives_the_cut_table():
         "score_samples no longer calls the fused path"
     )
 
+def test_the_fused_branch_runs_without_the_model():
+    """Execute the shipped score functions against a stub HybridScorer: the wiring, not the weights."""
+    cell = ROOT / "colab" / "external_gate.py"
+    tree = ast.parse(cell.read_text(encoding="utf-8"))
+    wanted = {"score_samples", "gate_samples", "score_fused", "score"}
+    body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+    assert {n.name for n in body} == wanted, sorted(n.name for n in body)
+
+    class FakeFusion:
+        names = ["f1", "f2"]
+
+    class FakeScorer:
+        def __init__(self, *args, **kwargs):
+            self.fusion = FakeFusion()
+            self.detector_id = None
+            self.batch_size = None
+
+        def score(self, texts):
+            return {"fused": [0.9 if "-ai" in t else 0.1 for t in texts]}
+
+    class FakeTorch:
+        class cuda:
+            OutOfMemoryError = MemoryError
+
+            @staticmethod
+            def empty_cache():
+                return None
+
+    class FakeSample:
+        def __init__(self, **kw):
+            self.__dict__.update(kw)
+
+    namespace = {
+        "FUSION_DIR": "fake/fusion",
+        "MODEL_ID": "org/model",
+        "device": "cpu",
+        "max_length": 512,
+        "detector": None,
+        "det_tok": None,
+        "torch": FakeTorch,
+        "HybridScorer": FakeScorer,
+        "Sample": FakeSample,
+        "_scorer": None,
+    }
+    exec(compile(ast.Module(body=body, type_ignores=[]), str(cell), "exec"), namespace)
+    rows = [FakeSample(text="human-ai pair", label=1)]
+    got = namespace["score_samples"](rows, 4)
+    assert got == [0.9], got
+
+
 @needs_artifacts
 def replay():
     """Re-score the frozen gate with the shipped fusion and compare it to the report."""
@@ -334,6 +384,7 @@ def main(argv=None):
     test_the_cut_is_one_shared_threshold,
     test_the_gate_scores_the_attack_slice_at_the_same_cut,
     test_the_fused_path_survives_the_cut_table,
+    test_the_fused_branch_runs_without_the_model,
     ]
     if args.replay:
         tests.append(replay)

@@ -501,6 +501,18 @@ and a panel member must set three things together: `GEN_MODEL` (the family), `GA
 that. Do not set `FUSION_DIR` for a panel run: the fusion bank's cut is fitted for the published
 Qwen population, so a new family is scored raw at its own pooled 1%-FPR quantile, which is the
 comparable number. Read TPR@1% per family, never pooled across families.
+
+A first panel member was measured on 2026-12-03: `external_gate_mistral_7b`, 150 per genre over
+`news` and `reviews` (300 complete pairs), `GEN_MODEL=mistralai/Mistral-7B-Instruct-v0.3`, raw
+(no `FUSION_DIR`), threshold at the pooled-human 1% quantile 0.98289. Pooled AUROC 0.9812,
+TPR@1% 0.8267, TPR@cut 0.8267 at FPR@cut 0.0100; news 0.9765 / 0.8600 / 0.9067, reviews 0.9897 /
+0.7800 / 0.7467. The family is genuinely held out: `gradienttrace/data.py` diverts every row whose
+`generator` matches a held-out prefix into the OOD pool before the training pools are filled, so
+the 6290 `mistral` and 6368 `mistral-chat` RAID rows never reach training. The Qwen holdout scores
+0.5887 under the same detector, pipeline and raw path, so the 24-point gap is the generator, not
+the model. Read TPR@1% per family and quote the family: a single headline number is a property of
+the holdout you happened to pick.
+
 Correction (2026-12-03): `28b8e10` wired the provenance guard by replacing the line it anchored
 on, `generate_missing(humans, frozen)`, so generation stopped happening while the gate still
 scored and pushed a report with `n_ai: 0` on 300 human rows. The call is restored and

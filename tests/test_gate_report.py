@@ -341,6 +341,12 @@ def test_a_second_attack_slice_does_not_overwrite_the_first():
         "the history must be written while the previous report still exists"
     )
 
+def test_the_generator_is_a_knob():
+    """A panel run must pick its generator from the cell; a constant meant editing the repo."""
+    src = (ROOT / "colab" / "external_gate.py").read_text(encoding="utf-8")
+    assert 'os.environ.get("GEN_MODEL"' in src, "GEN_MODEL is pinned to one family"
+    assert "Qwen/Qwen2.5-3B-Instruct" in src, "the published default must stay the default"
+
 @needs_artifacts
 def replay():
     """Re-score the frozen gate with the shipped fusion and compare it to the report."""
@@ -397,6 +403,7 @@ def main(argv=None):
     test_the_fused_path_survives_the_cut_table,
     test_the_fused_branch_runs_without_the_model,
     test_a_second_attack_slice_does_not_overwrite_the_first,
+    test_the_generator_is_a_knob,
     ]
     if args.replay:
         tests.append(replay)

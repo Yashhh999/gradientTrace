@@ -493,6 +493,15 @@ Attack slice: `PARAPHRASE_NAME` (default `external_gate_v1_paraphrase`), `PARAPH
 local file, `SKIP_PARAPHRASE=1` to skip. Build it once with `colab/build_paraphrase.py`; the gate
 never regenerates it.
 
+A generator panel is the next measured step (2026-12-03). `GEN_MODEL` is an environment knob,
+and a panel member must set three things together: `GEN_MODEL` (the family), `GATE_NAME`
+(`external_gate_<family>`, which names both the frozen JSONL and its meta) and `N_PER_GENRE`
+(the published 400 is a full run; 150 buys a first read). Leaving `GATE_NAME` at
+`external_gate_v1` makes the new run regenerate and re-push the shared dataset, so never do
+that. Do not set `FUSION_DIR` for a panel run: the fusion bank's cut is fitted for the published
+Qwen population, so a new family is scored raw at its own pooled 1%-FPR quantile, which is the
+comparable number. Read TPR@1% per family, never pooled across families.
+
 A fresh Kaggle cell should clone, then guard on the source it fetched before it spends a GPU:
 ```pythonsrc = open(os.path.join(DST, "colab", "external_gate.py"), encoding="utf-8").read()if "operating_threshold" not in src:    raise SystemExit("the clone predates the harness fixes; push first")exec(compile(src, "external_gate.py", "exec"), {"__name__": "__main__"})```
 Recorded baseline (`external_gate_v1_report_v1.json`, 2026-10-31):

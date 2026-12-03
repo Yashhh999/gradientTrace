@@ -21,6 +21,12 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- `colab/external_gate.py`: `GEN_MODEL` is now an environment knob (`os.environ.get`, default
+  still `Qwen/Qwen2.5-3B-Instruct`), so a generator-panel run can pick its family from the paste
+  cell. Set it together with `GATE_NAME` and `N_PER_GENRE` so each panel member writes its own
+  frozen dataset instead of overwriting the published one. Pinned by
+  `test_the_generator_is_a_knob`.
+
 - `colab/external_gate.py`: every paraphrase slice is now merged into a `paraphrase_attacks` map
   keyed by file name before the report is rewritten. The single `paraphrase_attack` key meant the
   Mistral run deleted the Qwen attack table from the published report; the Qwen numbers survive

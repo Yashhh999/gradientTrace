@@ -9,7 +9,9 @@
 import os
 MODEL_ID = "Yashhh999/gradientTrace-v2-pilot"  # detector under test
 MODEL_LABEL = "v2-pilot"
-GEN_MODEL = "Qwen/Qwen2.5-3B-Instruct"  # unseen generator; 7B is an option on Kaggle 2x T4
+# Unseen generator. The default holds the published dataset's family; a panel run sets
+# GEN_MODEL/GATE_NAME/N_PER_GENRE together so it writes its own frozen files.
+GEN_MODEL = os.environ.get("GEN_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 GATE_REPO = "Yashhh999/gradientTrace"   # where the frozen gate dataset lives
 GATE_NAME = "external_gate_v1"
 N_PER_GENRE = 400

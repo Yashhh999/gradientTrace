@@ -683,22 +683,26 @@ def fmt4(value):
 
 
 print(f"\n[gate] {'slice':10s} {'n_h':>5s} {'n_ai':>5s} {'auroc':>8s} {'tpr@1%':>7s}"
-      f" {'tpr@cut':>7s} {'fpr@0.5':>8s} {'pair':>6s} {'matched':>8s}", flush=True)
+f" {'tpr@cut':>7s} {'fpr@cut':>8s} {'fpr@0.5':>8s} {'pair':>6s} {'matched':>8s}", flush=True)
 for name, metrics in report["metrics"].items():
     t1 = (metrics.get("at_1pct_fpr") or {}).get("tpr")
-    t_cut = (metrics.get("tpr_at_cut") or {}).get("tpr")
+    cut = metrics.get("tpr_at_cut") or {}
+    t_cut = cut.get("tpr")
+    f_cut = cut.get("fpr")
     print(
         f"[gate] {name:10s} {metrics['n_human']:5d} {metrics['n_ai']:5d}"
         f" {fmt4(metrics.get('auroc')):>8s} {fmt4(t1):>7s} {fmt4(t_cut):>7s}"
+        f" {fmt4(f_cut):>8s}"
         f" {fmt4(metrics.get('fpr_at_0_5')):>8s} {fmt4(metrics.get('pairwise_acc')):>6s}"
         f" {fmt4(metrics.get('matched_auroc')):>8s}",
         flush=True,
     )
 print(
-    f"[gate] tpr@cut is the deployed number: one fixed threshold {operating_threshold:.4f}"
-    f" from {threshold_source}, applied to every slice. tpr@1% is each slice picking"
-    " its own best cut from its own labels (AGENTS.md 7.5); the distance between the"
-    " two is what that per-slice optimum was buying.",
+    f"[gate] tpr@cut/fpr@cut is the deployed operating point: one fixed threshold {operating_threshold:.4f}"
+    f" from {threshold_source}, applied to every slice. fpr@cut is what that tpr costs, and the"
+    " cost is not uniform: news spends more of it than reviews, so the two slices do not trade"
+    " the same. tpr@1% is each slice picking its own best cut from its own labels (AGENTS.md 7.5);"
+    " the distance between the two is what that per-slice optimum was buying.",
     flush=True,
 )
 

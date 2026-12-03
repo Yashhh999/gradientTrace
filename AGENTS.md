@@ -413,7 +413,8 @@ The acceptance test. It builds a **frozen** matched dataset and scores any detec
 - Frozen as `external_gate_v1.jsonl` on `Yashhh999/gradientTrace` and restored on later runs, so
   every model is scored on identical text.
 - Metrics per genre and pooled: AUROC, TPR at a human-calibrated 1% FPR (headline), TPR/FPR at
-  0.5, pairwise accuracy, length-matched AUROC, length buckets.
+  0.5, pairwise accuracy, length-matched AUROC, length buckets, and the deployed cut's own
+  `tpr@cut` / `fpr@cut` pair, so a TPR is never printed without the FPR it spends.
 - Two numbers hide behind "TPR at 1% FPR" and the report prints both, so they are never
   interchanged. `tpr@1%` (`at_1pct_fpr`) lets *each slice* pick its own cut
   from its own labels, then counts AI above it: the best point that slice's own AI population could
@@ -426,12 +427,14 @@ The acceptance test. It builds a **frozen** matched dataset and scores any detec
   two disagree, `tpr_at_cut` is what a user meets. The top-level `gate_sample_ids` list makes a
   report row population auditable, which is what `tests/test_gate_report.py` checks.
 
-At the shipped fusion threshold (0.88096) the frozen gate reads, from the cached per-row
-fused scores rather than a fresh forward pass: news TPR 0.8400 at FPR 0.0150, reviews
-0.3200 at 0.0050, pooled 0.5800 at 0.0100. The calibrated 1% budget therefore holds pooled
-and is underspent on reviews, but news spends 1.5%: the gate news humans are harder than the
-bank humans the threshold was calibrated on, and that is the honest cost of one global cut.
-Quote the FPR next to any single-number TPR claim from this artifact.
+At the shipped fusion threshold (0.88096) the frozen gate reads, from the cached per-row fused
+scores and confirmed end to end on 2026-12-03 by a run that resolved the artifact from the Hub
+rather than from a local directory: news TPR 0.8400 at FPR 0.0150, reviews 0.3200 at 0.0050,
+pooled 0.5800 at 0.0100. The calibrated 1% budget therefore holds pooled and is underspent on
+reviews, but news spends 1.5%: the gate news humans are harder than the bank humans the threshold
+was calibrated on, and that is the honest cost of one global cut. The cell prints `fpr@cut`
+beside `tpr@cut` for the same reason. Quote the FPR next to any single-number TPR claim from this
+artifact.
 
 A 2026-12-03 Kaggle run of the raw pilot reproduced the 2026-11-04 numbers to four decimals
 (news 0.9487 / 0.7925, reviews 0.9360 / 0.3650, pooled 0.9323 / 0.5887) with FPR@0.5 0.2475,
@@ -578,7 +581,7 @@ scripts. Gate-fitted artifact (31 features fit out-of-fold on the gate itself): 
 0.9900, human mean 0.1189 vs the pilot's 0.2131. That number is an in-bank measurement, not a
 deployment claim. **The deployable artifact** (`v2-pilot-stylo-ext`, fit on held-out slices only,
 threshold from the bank) scored news 0.9491 / 0.8175 / 0.0800, reviews 0.9498 / 0.3800 / 0.0425,
-pooled 0.9421 / 0.5850 / 0.0612, pairwise 0.9600 — against the pilot's 0.9487 / 0.7925, 0.9360 /
+pooled 0.9421 / 0.5850 / 0.0612, pairwise 0.9600 (0.5863 / 0.0612 on the 2026-12-03 Kaggle rerun that resolved the Hub artifact: AUROC is identical, tpr@1% moves slightly with the environment's ROC interpolation, which is another reason to quote the interpolation-free tpr@cut) — against the pilot's 0.9487 / 0.7925, 0.9360 /
 0.3650, 0.9323 / 0.5887. Clears all four bars: pooled FPR@0.5 down 68%, news TPR@1% up, reviews
 clearly better, pairwise unchanged. Use the `-ext` report for any launch copy.
 

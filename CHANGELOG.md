@@ -11,6 +11,19 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- The fused gate now runs through the Hub instead of a local directory. Setting `FUSION_DIR` to
+  `Yashhh999/gradientTrace-v2-pilot/fusions/stylo-ext` pulled both files, and the report records
+  `operating_threshold_source: fusion` with threshold 0.88096: news 0.9491 / 0.8175 / 0.8400 /
+  0.0150, reviews 0.9498 / 0.3800 / 0.3200 / 0.0050, pooled 0.9421 / 0.5863 / 0.5800 / 0.0100,
+  pairwise 0.9600 / 0.9012. News collects 84% TPR at the shipped cut and pays 1.5% FPR for it,
+  reviews pay 0.5%. The pooled `tpr@1%` (0.5863) and the deployed `tpr@cut` (0.5800) differ by
+  0.0063, so on this data the per-slice optimum was buying almost nothing. The 0.5850 recorded
+  earlier was the same curve interpolated slightly differently on the local box.
+
+- The gate table prints `fpr@cut` beside `tpr@cut`. Until now the deployed row showed what the
+  fixed threshold catches and not what it costs, which is the whole argument of 7.5. The FPR was
+  already in the report JSON (`metrics[*].tpr_at_cut.fpr`) under a name nothing printed, and the
+  paste cell now renders it, including an `n/a` row when a slice carries no at-cut block.
 - Published the accepted fusion to the Hub at `Yashhh999/gradientTrace-v2-pilot/fusions/stylo-ext`
   (2026-12-03). `colab/ship_fusion.py` validated it, uploaded `fusion.json` and the 17.4 MB
   `bank.npz`, re-downloaded them and confirmed the round trip is byte-identical

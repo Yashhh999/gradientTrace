@@ -208,6 +208,14 @@ def test_at_operating_point_cuts_where_the_policy_says():
     # report 0.0 rather than NaN behind an if: a NaN would silently poison a report.
     none = cut(y, p, 1.1)
     assert none["fpr"] == 0.0 and none["tpr"] == 0.0, none
+def test_the_table_shows_what_the_cut_costs():
+    """The deployed TPR must never print without the FPR it spends."""
+    source = (ROOT / "colab" / "external_gate.py").read_text(encoding="utf-8")
+    lines = source.splitlines()
+    start = next(k for k, l in enumerate(lines) if "slice" in l and "n_h" in l)
+    header = chr(10).join(lines[start:start + 3])
+    assert "tpr@cut" in header and "fpr@cut" in header, header
+    assert "f_cut = cut.get(" + chr(34) + "fpr" + chr(34) + ")" in source, "fpr@cut is not read from tpr_at_cut"
 
 
 def test_the_cut_is_one_shared_threshold():
@@ -290,6 +298,7 @@ def main(argv=None):
         test_fixture_matches_report,
         test_recorded_numbers_are_the_documented_ones,
     test_at_operating_point_cuts_where_the_policy_says,
+    test_the_table_shows_what_the_cut_costs,
     test_the_cut_is_one_shared_threshold,
     ]
     if args.replay:

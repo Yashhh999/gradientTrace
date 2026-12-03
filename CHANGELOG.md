@@ -11,6 +11,14 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- Fixed a splice in `colab/external_gate.py` that deleted `_scorer` and `score_fused` while the
+  score entry point was refactored. The cell compiled and the raw path still worked, but any run
+  with `FUSION_DIR` set died with `NameError: score_fused is not defined` after the fusion had
+  already been downloaded. Both are restored from the parent commit, and
+  `tests/test_gate_report.py::test_the_fused_path_survives_the_cut_table` now asserts the fused
+  branch exists and is defined before the gate scores anything. No reported number moved; the
+  fused path was never scored after the break.
+
 - The gate now scores the paraphrase attack slice in the same run. `colab/external_gate.py`
   resolves `external_gate_v1_paraphrase.jsonl` (Hub, or `PARAPHRASE_JSONL` for a local file),
   scores the rewrites at the same frozen cut, and reports per-genre `tpr@cut` plus

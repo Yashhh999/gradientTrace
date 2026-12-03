@@ -489,6 +489,35 @@ def score(batch_size):
     return score_samples(gate_samples(), batch_size)
 
 
+_scorer = None
+
+
+def score_fused(samples, batch_size):
+    """Fused probability from the same forward pass: the gate's detector probabilities come
+    from HybridScorer, so a fused gate and a plain gate score the identical model and text.
+    """
+    global _scorer
+    if _scorer is None:
+        # Same window policy as training and as the raw path: text longer than max_length
+        # is scored in contiguous windows instead of on its opening tokens alone.
+        _scorer = HybridScorer(
+            MODEL_ID, FUSION_DIR, device=device, batch_size=batch_size,
+            detector=(detector, det_tok), max_length=max_length, chunk=True,
+        )
+        # A fusion fitted around detector A, applied around detector B, is a different scorer
+        # than the one that was accepted. The saved fusion names the model it belongs to.
+        fitted_for = getattr(_scorer, "detector_id", None) or MODEL_ID
+        if fitted_for.rsplit("/", 1)[-1] != MODEL_ID.rsplit("/", 1)[-1]:
+            raise SystemExit(
+                f"[gate] the fusion in {FUSION_DIR} was fitted for {fitted_for} but MODEL_ID is "
+                f"{MODEL_ID}; re-fit it (colab/fit_external.py) or score the matching checkpoint."
+            )
+        print(f"[gate] fused scorer: {len(_scorer.fusion.names)} features "
+              f"fitted for {fitted_for}, max_length {max_length}", flush=True)
+    _scorer.batch_size = batch_size
+    return _scorer.score([s.text for s in samples])["fused"]
+
+
 def resolve_fusion_dir(value):
     """Local path, or a Hub repo id the cell can pull: owner/name or owner/name/sub/dir."""
     if os.path.isdir(value):

@@ -268,6 +268,18 @@ def test_the_gate_scores_the_attack_slice_at_the_same_cut():
                 '"paraphrase_attack": paraphrase_attack'):
         assert key in source, f"the attack table lost {key}"
 
+def test_the_fused_path_survives_the_cut_table():
+    """A splice once deleted score_fused; the cell still compiled and only failed at run time."""
+    cell = ROOT / "colab" / "external_gate.py"
+    source = cell.read_text(encoding="utf-8")
+    assert "def score_fused(" in source, "the fused scorer is gone"
+    assert source.index("def score_fused(") < source.index("probs = score(BATCH_SIZE)"), (
+        "score_fused must be defined before the gate scores anything"
+    )
+    assert "score_fused(samples, batch_size)" in source, (
+        "score_samples no longer calls the fused path"
+    )
+
 @needs_artifacts
 def replay():
     """Re-score the frozen gate with the shipped fusion and compare it to the report."""
@@ -321,6 +333,7 @@ def main(argv=None):
     test_the_table_shows_what_the_cut_costs,
     test_the_cut_is_one_shared_threshold,
     test_the_gate_scores_the_attack_slice_at_the_same_cut,
+    test_the_fused_path_survives_the_cut_table,
     ]
     if args.replay:
         tests.append(replay)

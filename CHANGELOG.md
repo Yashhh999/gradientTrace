@@ -21,6 +21,14 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-03
 
+- `colab/external_gate.py`: `GATE_NAME` and `N_PER_GENRE` are now environment knobs too. Only
+  `GEN_MODEL` had been wired, so a panel cell that set all three silently reused
+  `external_gate_v1` and rewrote its meta with the new generator string over unchanged Qwen
+  text. New `check_frozen_generators` compares the frozen AI rows against `GEN_MODEL` and aborts
+  on a mismatch instead of relabelling; the rows decide. The published meta and report carry the
+  bad label until the next default gate run heals them. Pinned by
+  `test_a_frozen_gate_cannot_be_relabelled_by_gen_model`.
+
 - `colab/external_gate.py`: `GEN_MODEL` is now an environment knob (`os.environ.get`, default
   still `Qwen/Qwen2.5-3B-Instruct`), so a generator-panel run can pick its family from the paste
   cell. Set it together with `GATE_NAME` and `N_PER_GENRE` so each panel member writes its own

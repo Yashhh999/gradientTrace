@@ -13,8 +13,8 @@ MODEL_LABEL = "v2-pilot"
 # GEN_MODEL/GATE_NAME/N_PER_GENRE together so it writes its own frozen files.
 GEN_MODEL = os.environ.get("GEN_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 GATE_REPO = "Yashhh999/gradientTrace"   # where the frozen gate dataset lives
-GATE_NAME = "external_gate_v1"
-N_PER_GENRE = 400
+GATE_NAME = os.environ.get("GATE_NAME", "external_gate_v1") # frozen file stem; a panel member sets its own
+N_PER_GENRE = int(os.environ.get("N_PER_GENRE", "400"))
 GEN_BATCH = 8
 TEMPERATURE = 0.8
 TOP_P = 0.9
@@ -238,6 +238,26 @@ def load_frozen(path):
     return rows
 
 
+def check_frozen_generators(frozen, gen_model):
+    """A frozen file is authoritative about who wrote its AI half: refuse to file it under another.
+
+    Setting GEN_MODEL alone once rewrote the published meta on Qwen text and reported it as
+    Mistral: the rows never changed, only the label. The rows decide, not the request.
+    """
+    names = {
+        rec["generator"].rsplit("/", 1)[-1]
+        for rec in frozen.values()
+        if int(rec.get("label", 0)) == 1 and isinstance(rec.get("generator"), str) and rec["generator"]
+    }
+    want = gen_model.rsplit("/", 1)[-1]
+    if names and want not in names:
+        raise SystemExit(
+            f"[gate] the frozen gate holds AI text from {sorted(names)} but GEN_MODEL is {gen_model}: "
+            "scoring it would file that text under the wrong generator. Set REGENERATE=1 to rebuild "
+            "it, or set GATE_NAME to this model's own frozen file."
+        )
+    return sorted(names)
+
 def make_snippet(text, limit):
     # The first "sentence" is often a dateline ("Ky.") or a one-liner ("Don't waste
     # your time."); keep adding sentences until the topic is substantive.
@@ -406,7 +426,9 @@ with gate_path.open("a", encoding="utf-8") as fh:
             frozen[rec["id"]] = rec
 print(f"[gate] frozen dataset rows: {len(frozen)} at {gate_path}", flush=True)
 
-generate_missing(humans, frozen)
+frozen_gens = check_frozen_generators(frozen, GEN_MODEL)
+if frozen_gens:
+    print(f"[gate] frozen AI rows from {', '.join(frozen_gens)}", flush=True)
 frozen = load_frozen(gate_path)
 
 records = []

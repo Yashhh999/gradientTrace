@@ -501,6 +501,15 @@ and a panel member must set three things together: `GEN_MODEL` (the family), `GA
 that. Do not set `FUSION_DIR` for a panel run: the fusion bank's cut is fitted for the published
 Qwen population, so a new family is scored raw at its own pooled 1%-FPR quantile, which is the
 comparable number. Read TPR@1% per family, never pooled across families.
+Both were proven the hard way on 2026-12-03: only `GEN_MODEL` was wired at first, so a cell that
+set all three ran the old constant `GATE_NAME`, reused `external_gate_v1`, and rewrote its meta
+as `mistralai/Mistral-7B-Instruct-v0.3` over unchanged Qwen rows (`n_per_genre` 400, the default
+— a real panel run would have written 150). The meta is the only provenance claim the gate makes,
+so `check_frozen_generators` now reads the AI rows' own `generator` field and aborts on a
+mismatch instead of relabelling; the rows decide. The published meta and the `v2-pilot` report
+carry that bad label until a default gate run rewrites the meta. The lesson generalises: an env
+knob is only wired when the cell proves it took — print the value and assert on a constant the
+source must contain before the expensive branch starts.
 
 A fresh Kaggle cell should clone, then guard on the source it fetched before it spends a GPU:
 ```pythonsrc = open(os.path.join(DST, "colab", "external_gate.py"), encoding="utf-8").read()if "operating_threshold" not in src:    raise SystemExit("the clone predates the harness fixes; push first")exec(compile(src, "external_gate.py", "exec"), {"__name__": "__main__"})```

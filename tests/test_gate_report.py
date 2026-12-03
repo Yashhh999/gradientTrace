@@ -347,6 +347,28 @@ def test_the_generator_is_a_knob():
     assert 'os.environ.get("GEN_MODEL"' in src, "GEN_MODEL is pinned to one family"
     assert "Qwen/Qwen2.5-3B-Instruct" in src, "the published default must stay the default"
 
+def test_a_frozen_gate_cannot_be_relabelled_by_gen_model():
+    """GEN_MODEL alone once rewrote the meta on Qwen text and reported it as Mistral."""
+    cell = ROOT / "colab" / "external_gate.py"
+    tree = ast.parse(cell.read_text(encoding="utf-8"))
+    fn = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "check_frozen_generators"]
+    assert len(fn) == 1, "the provenance guard is gone"
+    namespace = {}
+    exec(compile(ast.Module(body=fn, type_ignores=[]), str(cell), "exec"), namespace)
+    check = namespace["check_frozen_generators"]
+    qwen = {
+        "news-0000": {"label": 1, "generator": "Qwen/Qwen2.5-3B-Instruct"},
+        "news-0000-human": {"label": 0, "generator": "human"},
+    }
+    assert check(qwen, "Qwen/Qwen2.5-3B-Instruct") == ["Qwen2.5-3B-Instruct"]
+    try:
+        check(qwen, "mistralai/Mistral-7B-Instruct-v0.3")
+    except SystemExit as exc:
+        assert "wrong generator" in str(exc), exc
+    else:
+        raise AssertionError("relabelling a frozen gate must abort")
+    assert check({}, "anything") == [], "an empty or human-only file must pass"
+
 @needs_artifacts
 def replay():
     """Re-score the frozen gate with the shipped fusion and compare it to the report."""
@@ -404,6 +426,7 @@ def main(argv=None):
     test_the_fused_branch_runs_without_the_model,
     test_a_second_attack_slice_does_not_overwrite_the_first,
     test_the_generator_is_a_knob,
+    test_a_frozen_gate_cannot_be_relabelled_by_gen_model,
     ]
     if args.replay:
         tests.append(replay)

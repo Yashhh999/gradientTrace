@@ -11,6 +11,10 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-04
 
+- Partial generation pushes now fire every 50 rows and once at the end of generation, not only
+every 200: the essay slice is 150 per genre, so the old interval never fired and a dead VM would
+have lost the whole generation. Pinned by `test_a_small_slice_still_pushes_its_partials`.
+
 - Added the essay register. `REGISTERS` (default `news,reviews`) selects which `GENRES` entries the
   gate builds and scores, and it refuses to run under `external_gate_v1`, so the frozen v1
   population is unchanged. The new register borrows its human half from

@@ -474,6 +474,12 @@ def test_the_gate_still_generates_the_ai_half():
     ), "generation must run after the provenance check and before scoring"
 
 
+def test_a_small_slice_still_pushes_its_partials():
+    """A 150-per-genre slice never reaches 200, so the old partial-push interval shipped nothing."""
+    src = (ROOT / "colab" / "external_gate.py").read_text(encoding="utf-8")
+    assert "done % 50 == 0 or done == len(pending)" in src, "partial pushes skip small slices"
+    assert "done % 200 == 0" not in src, "the 200 row interval is back"
+
 def test_require_ai_refuses_a_report_without_ai_rows():
     """A panel run with no AI rows must not publish a clean table scored on humans only."""
     cell = ROOT / "colab" / "external_gate.py"
@@ -562,6 +568,7 @@ def main(argv=None):
     test_the_essay_register_filters_the_human_half,
     test_merge_attack_history_keeps_every_slice,
     test_the_gate_still_generates_the_ai_half,
+    test_a_small_slice_still_pushes_its_partials,
     test_require_ai_refuses_a_report_without_ai_rows,
     test_a_7b_panel_member_shards_across_the_two_gpus,
     test_a_frozen_gate_cannot_be_relabelled_by_gen_model,

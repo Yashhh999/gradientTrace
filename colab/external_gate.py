@@ -488,7 +488,9 @@ def generate_missing(humans, frozen):
                         f"[gate] generated {done}/{len(pending)} in {time.time() - T0:.0f}s",
                         flush=True,
                     )
-                if PUSH and done % 200 == 0 and api is not None:
+                # 150-per-genre slices never reach 200, so the old interval shipped nothing for
+                # them and a dead VM lost the whole generation; push at 50 and at the end.
+                if PUSH and api is not None and (done % 50 == 0 or done == len(pending)):
                     try:  # a Colab disconnect loses the VM disk; ship the partials
                         api.upload_file(
                             path_or_fileobj=str(gate_path),

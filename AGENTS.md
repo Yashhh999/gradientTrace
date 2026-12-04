@@ -804,6 +804,21 @@ Gate caveat: the reviews humans are Yelp and RAID's reviews humans are also Yelp
 reviews slice is source-seen for v2 models; news (ag_news vs RAID's BBC News) is the cleaner
 human-source slice. The generator Qwen2.5-3B-Instruct is unseen after `qwen` is held out.
 
+Length-aware refit (`fusions/stylo-len-v3`, 2026-12-05): the shipped head is short-only, so the
+obvious fix is to put length into the model. `colab/fit_fusion_v3.py` pools the 1,600 v1 rows with
+the 300-row essay bank, appends `log_words` (32 static columns) and refits with
+StratifiedGroupKFold on the prompt pairs; `colab/fusion_variants.py` compares it with stylo-ext on
+cached detector scores. **It does not beat stylo-ext at a matched FPR.** At its own 1% v1-human cut
+(0.9647) it flags 0.0% of human essays and 0.0% of 581-word human articles, but only 0.745 of news
+AI and 0.047 of article-length AI: a length main effect lowers every long score, not just the human
+ones. At the deployed 0.8810 cut it is 0.84 news TPR / 0.030 FPR, 0.62 / 0.030 reviews, 0.59 / 0.00
+essays, 0.53 / 0.00 long news against stylo-ext's 0.84 / 0.015, 0.32 / 0.005, 1.00 / 0.593 and
+1.00 / 0.033, so it trades the essay false-positive wall for 1.5 points of short-news FPR without a
+detection win. A `det x log_words` interaction (`v3b`) recovers article-length TPR at 0.8810
+(0.80 / 0.00) but at its own 1% cut still reaches only 0.19; ranking was never the problem (held-out
+long-news AUROC 0.9991). The default stays `stylo-ext` and the 200-word cap stays; the artifact is
+published for the record, not for deployment.
+
 The cell aborts when `MODEL_ID` is still `GATE_REPO` while `MODEL_LABEL` is not `v1`: on
 2026-11-01 a `v2-pilot-short2` run left `MODEL_ID` at the default and silently re-scored v1
 (its report reproduced the v1 baseline exactly, with `"model": "Yashhh999/gradientTrace"`).

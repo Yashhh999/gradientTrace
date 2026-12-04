@@ -9,6 +9,19 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ---
 
+## 2026-12-05
+
+- Length-aware fusion refit (`fusions/stylo-len-v3`): 32 static columns (`log_words` appended),
+  the 300 essay rows pooled with the 1,600 v1 rows, StratifiedGroupKFold on the prompt pairs. At its
+  own 1% cut (0.9647) human essays and 581-word human articles both score 0.000 FPR, but news TPR
+  is 0.745 and article-length TPR 0.047: the length main effect moves every long score toward
+  human. At the deployed 0.8810 cut it is 0.84 / 0.030 news, 0.62 / 0.030 reviews, 0.59 / 0.000
+  essays, 0.53 / 0.000 long news against stylo-ext's 0.84 / 0.015, 0.32 / 0.005, 1.00 / 0.593,
+  1.00 / 0.033. A `det x log_words` interaction restores long-news TPR at 0.8810 (0.80 / 0.00) but
+  not at its own cut (0.19 / 0.00). Verdict: no matched-FPR win; `stylo-ext` stays the default and
+  the 200-word web cap stays. The detector pass is cached in `hybrid_fusion_v3/scores.json`, so a
+  variant refit costs seconds; `colab/fusion_variants.py` reproduces the table.
+
 ## 2026-12-04
 
 - The first `news_long` run is a length confound, not a result: Qwen2.5-3B stopped at a mean 343

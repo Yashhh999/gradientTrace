@@ -388,6 +388,15 @@ over DDP - iteration speed beats one slightly faster job.
   581-word human articles at its cut and 13.3% of 343-word prefixes of the same articles, so
   article-length input gets no verdict. That TPR is in-distribution for the gate generator and is
   not a claim about other families (AGENTS 7.5).
+
+- A length-aware refit did not rescue article-length detection. `fusions/stylo-len-v3` adds
+  `log_words` and pools the 300-row essay bank into the fit (grouped 5-fold by prompt pair). At its
+  own 1% cut (0.9647) it flags 0.0% of human essays and 0.0% of 581-word human articles, but only
+  74.5% of news AI and 4.7% of article-length AI: a length main effect lowers every long score, not
+  just the human ones. At the deployed 0.8810 cut it is 0.84 news TPR / 3.0% FPR, 0.62 / 3.0%
+  reviews, 0.59 / 0.0% essays, 0.53 / 0.0% long news, so it buys register safety with short-news
+  precision and no matched-FPR win. `stylo-ext` stays the default and the 200-word cap stays;
+  `colab/fusion_variants.py` holds the comparison.
 - Humanized/paraphrased machine text remains the hard failure mode; the
   `test_humanized` slice exists to keep that honest, not to claim it is solved.
 

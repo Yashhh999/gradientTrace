@@ -13,7 +13,7 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 - Length-aware fusion refit (`fusions/stylo-len-v3`): 32 static columns (`log_words` appended),
   the 300 essay rows pooled with the 1,600 v1 rows, StratifiedGroupKFold on the prompt pairs. At its
-  own 1% cut (0.9647) human essays and 581-word human articles both score 0.000 FPR, but news TPR
+  own 1% cut (0.9647) human essays and the 150 held-out human articles both score 0.000 FPR, but news TPR
   is 0.745 and article-length TPR 0.047: the length main effect moves every long score toward
   human. At the deployed 0.8810 cut it is 0.84 / 0.030 news, 0.62 / 0.030 reviews, 0.59 / 0.000
   essays, 0.53 / 0.000 long news against stylo-ext's 0.84 / 0.015, 0.32 / 0.005, 1.00 / 0.593,

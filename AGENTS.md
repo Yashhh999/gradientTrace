@@ -809,7 +809,7 @@ obvious fix is to put length into the model. `colab/fit_fusion_v3.py` pools the 
 the 300-row essay bank, appends `log_words` (32 static columns) and refits with
 StratifiedGroupKFold on the prompt pairs; `colab/fusion_variants.py` compares it with stylo-ext on
 cached detector scores. **It does not beat stylo-ext at a matched FPR.** At its own 1% v1-human cut
-(0.9647) it flags 0.0% of human essays and 0.0% of 581-word human articles, but only 0.745 of news
+(0.9647) it flags 0.0% of human essays and 0.0% of the 150 held-out human articles, but only 0.745 of news
 AI and 0.047 of article-length AI: a length main effect lowers every long score, not just the human
 ones. At the deployed 0.8810 cut it is 0.84 news TPR / 0.030 FPR, 0.62 / 0.030 reviews, 0.59 / 0.00
 essays, 0.53 / 0.00 long news against stylo-ext's 0.84 / 0.015, 0.32 / 0.005, 1.00 / 0.593 and

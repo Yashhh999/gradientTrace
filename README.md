@@ -391,7 +391,8 @@ over DDP - iteration speed beats one slightly faster job.
 
 - A length-aware refit did not rescue article-length detection. `fusions/stylo-len-v3` adds
   `log_words` and pools the 300-row essay bank into the fit (grouped 5-fold by prompt pair). At its
-  own 1% cut (0.9647) it flags 0.0% of human essays and 0.0% of 581-word human articles, but only
+  own 1% cut (0.9647) it flags 0.0% of human essays and 0.0% of the 150 held-out human articles
+  (158-799 words), but only
   74.5% of news AI and 4.7% of article-length AI: a length main effect lowers every long score, not
   just the human ones. At the deployed 0.8810 cut it is 0.84 news TPR / 3.0% FPR, 0.62 / 3.0%
   reviews, 0.59 / 0.0% essays, 0.53 / 0.0% long news, so it buys register safety with short-news

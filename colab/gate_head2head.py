@@ -360,8 +360,15 @@ def load_ours(rows):
     if not candidates:
         log("ours: no gate report matches this population; reference column omitted")
         return None
-    candidates.sort(key=lambda item: (item[1].get("operating_threshold_source") == "fusion", item[1].get("n_rows", 0)))
+    candidates.sort(
+        key=lambda item: (
+            item[1].get("operating_threshold_source") == "fusion",
+            "-stylo-ext" in item[0],  # the artifact web/ actually serves
+            item[1].get("n_rows", 0),
+        )
+    )
     name, report = candidates[-1]
+    log(f"ours: using {name} at threshold {report.get('operating_threshold')}")
     metrics = {}
     for slice_name, values in (report.get("metrics") or {}).items():
         point = values.get("at_1pct_fpr") or {}
@@ -397,6 +404,10 @@ def main():
         except Exception as exc:
             log(f"Colab secret unavailable: {exc}")
     os.environ["HF_TOKEN"] = token
+    global PUSH
+    if PUSH and not token:
+        log("no HF_TOKEN: PUSH disabled; results stay in this VM")
+        PUSH = False
     if token:
         log("HF_TOKEN present (value not printed)")
 

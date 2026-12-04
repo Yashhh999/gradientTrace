@@ -74,6 +74,14 @@ def test_long_text_is_marked_as_chunked():
     assert long["chunked"] is True, long
 
 
+def test_long_form_is_shown_without_a_verdict():
+    short = web.payload(FakeScorer(), "word " * web.CALIBRATED_MAX_WORDS)
+    long = web.payload(FakeScorer(), "word " * (web.CALIBRATED_MAX_WORDS + 1))
+    assert short["long_form"] is False and short["flag_reliable"] is True, short
+    assert long["long_form"] is True and long["flag_reliable"] is False, long
+    assert "59" in long["note"], long
+
+
 def test_empty_text_is_refused():
     try:
         web.payload(FakeScorer(), "   \n  ")

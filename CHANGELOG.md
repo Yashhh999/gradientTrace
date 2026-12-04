@@ -11,6 +11,12 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-04
 
+- The web page no longer issues a verdict on long passages. Above `CALIBRATED_MAX_WORDS`
+  (default 200) `/api/score` now returns `long_form: true`, `flag_reliable: false` and the
+  essay-bank note, and the page shows "OUT OF CALIBRATION - not a verdict" instead of a flag.
+  The guard exists because the fusion flagged 59-62% of human essays at the shipped cut; it is
+  removable with the env var once a calibrated long-form head exists.
+
 - Raw bank run on the disjoint essay slice: AUROC 0.9820, TPR@1% 0.4400 at `fpr@cut` 0.0067,
   `fpr@0.5` 0.9933. Against the eval slice's 0.5533, the bare detector's essay recall is ~0.44-0.55
   across two populations; AUROC is stable and the 1% tail is what varies. Essay mode is the bare

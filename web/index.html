@@ -41,6 +41,7 @@
            font:600 12px var(--mono); letter-spacing:.04em; }
   .badge.hit { background:rgba(248,113,113,.12); color:var(--warn); border:1px solid rgba(248,113,113,.4); }
   .badge.miss { background:rgba(74,222,128,.1); color:var(--accent); border:1px solid rgba(74,222,128,.35); }
+  .badge.uncertain { background:rgba(251,191,36,.12); color:#fbbf24; border:1px solid rgba(251,191,36,.4); }
   .err { color:var(--warn); font-size:14px; margin-top:10px; min-height:18px; }
   footer { color:var(--muted); font-size:12px; margin-top:26px; line-height:1.7; }
   code { font-family:var(--mono); font-size:12px; }
@@ -80,7 +81,8 @@
     Percentages are the stored probabilities × 100. The cut is the published fusion's
     operating threshold (<code>0.88096</code> = <code>88.10%</code>); a passage is flagged when the
     fused score reaches it. Scores are evidence, not proof — short or unusually plain text
-    can read as human even when a model wrote it.
+    can read as human even when a model wrote it. Long passages are outside the fitted
+    register and are shown without a verdict.
   </footer>
 </main>
 <script>
@@ -126,11 +128,17 @@
       document.getElementById('detector').textContent = data.detector_pct.toFixed(2) + '%';
       setBar('fusedFill', 'fusedCut', data.fused_pct, data.threshold_pct);
       setBar('detFill', 'detCut', data.detector_pct, data.threshold_pct);
-      document.getElementById('fusedFill').style.background = data.flagged ? 'var(--warn)' : 'var(--accent)';
       const v = document.getElementById('verdict');
-      v.innerHTML = data.flagged
-        ? '<span class="badge hit">FLAGGED · at or above the cut</span>'
-        : '<span class="badge miss">below the cut · reads as human</span>';
+      if (data.long_form) {
+        document.getElementById('fusedFill').style.background = 'var(--muted)';
+        v.innerHTML = '<span class="badge uncertain">OUT OF CALIBRATION · not a verdict</span>'
+          + '<div class="hint" style="margin-top:8px;line-height:1.6">' + data.note + '</div>';
+      } else {
+        document.getElementById('fusedFill').style.background = data.flagged ? 'var(--warn)' : 'var(--accent)';
+        v.innerHTML = data.flagged
+          ? '<span class="badge hit">FLAGGED · at or above the cut</span>'
+          : '<span class="badge miss">below the cut · reads as human</span>';
+      }
       const bits = [data.words + ' words', data.tokens + ' tokens'];
       if (data.chunked) bits.push('chunked &amp; mean-pooled');
       bits.push('cut ' + data.threshold_pct.toFixed(2) + '%');

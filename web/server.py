@@ -7,7 +7,8 @@ deployed decision cut. Stdlib only, so it runs wherever the model runs.
     python web/server.py --port 8000
 
 Environment: DETECTOR_ID (Hub repo or local dir), FUSION_DIR (local dir or
-owner/name[/subfolder]), PORT.
+owner/name[/subfolder]), CALIBRATED_MAX_WORDS (default 200; longer passages get no
+verdict), PORT.
 """
 
 from __future__ import annotations
@@ -32,6 +33,15 @@ if str(ROOT) not in sys.path:
 DETECTOR_ID = os.environ.get("DETECTOR_ID", "Yashhh999/gradientTrace-v2-pilot")
 FUSION_DIR = os.environ.get("FUSION_DIR") or DETECTOR_ID + "/fusions/stylo-ext"
 MAX_CHARS = 60_000
+# The fusion was fitted on ~40-word news and ~130-word reviews. Two independent banks of human
+# essays showed the shipped cut flagging 59-62% of them, so long passages get no verdict.
+CALIBRATED_MAX_WORDS = int(os.environ.get("CALIBRATED_MAX_WORDS", "200"))
+LONG_FORM_NOTE = (
+    f"Longer than {CALIBRATED_MAX_WORDS} words: beyond the register the fusion was fitted on. "
+    "On two independent banks of human essays the shipped cut flagged 59-62% of real human "
+    "writing (AGENTS.md 7.5), so these percentages are for inspection and the flag is not a "
+    "verdict."
+)
 
 
 def resolve_fusion_dir(value: str) -> str:
@@ -63,14 +73,19 @@ def payload(scorer, text: str) -> dict:
     threshold = float(out["threshold"])
     tokens = len(scorer.tokenizer(text, truncation=False)["input_ids"])
     max_length = int(getattr(scorer, "max_length", 512))
+    words = len(text.split())
+    long_form = words > CALIBRATED_MAX_WORDS
     return {
-        "words": len(text.split()),
+        "words": words,
         "tokens": tokens,
         "chunked": tokens > max_length,
         "detector_pct": pct(detector),
         "fused_pct": pct(fused),
         "threshold_pct": pct(threshold),
         "flagged": bool(fused >= threshold),
+        "long_form": long_form,
+        "flag_reliable": not long_form,
+        "note": LONG_FORM_NOTE if long_form else None,
     }
 
 
@@ -116,7 +131,14 @@ def make_handler(app):
             if self.path in ("/", "/index.html"):
                 self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/api/health":
-                body = json.dumps({"ok": True, "detector": DETECTOR_ID, "threshold_pct": app.threshold_pct()})
+                body = json.dumps(
+                    {
+                        "ok": True,
+                        "detector": DETECTOR_ID,
+                        "threshold_pct": app.threshold_pct(),
+                        "calibrated_max_words": CALIBRATED_MAX_WORDS,
+                    }
+                )
                 self._send(200, body.encode(), "application/json")
             else:
                 self._send(404, b"not found", "text/plain; charset=utf-8")

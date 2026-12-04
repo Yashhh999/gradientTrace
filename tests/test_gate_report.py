@@ -441,6 +441,103 @@ def test_the_essay_register_filters_the_human_half():
     assert all(h["source"] == "fake/essays" for h in humans)
     assert [h["human_words"] for h in offset] == [260], offset
 
+def test_the_long_news_register_strips_the_cnn_boilerplate():
+    """CNN rows carry "(CNN) --" and a copyright line; either would be a human-only cue."""
+    import re
+    import types
+
+    cell = ROOT / "colab" / "external_gate.py"
+    tree = ast.parse(cell.read_text(encoding="utf-8"))
+    fn = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "load_humans"]
+    assert len(fn) == 1, "load_humans is gone"
+
+    class FakeDataset:
+        features = {}  # no label column: every row is human news
+
+        def __init__(self):
+            self._rows = [
+                {
+                    "article": "(CNN) -- " + ("Alpha body sentence. " * 70)
+                    + "™ & © 2015 Cable News Network.",
+                    "highlights": "• A city council voted on the budget.",
+                },
+                {"article": "Daily Mail body sentence. " * 80, "highlights": "• Another story."},
+                {"article": "(CNN) " + ("Beta body sentence. " * 70), "highlights": "• A second."},
+            ]
+
+        def __iter__(self):
+            return iter(self._rows)
+
+    fake = types.ModuleType("datasets")
+    fake.load_dataset = lambda *args, **kwargs: FakeDataset()
+    saved = sys.modules.get("datasets")
+    sys.modules["datasets"] = fake
+    try:
+        specs = {
+            "news_long": {
+                "dataset": "fake/cnn",
+                "config": "3.0.0",
+                "split": "test",
+                "text_field": "article",
+                "human_label": None,
+                "filter_prefix": "(CNN)",
+                "strip_patterns": [r"^\(CNN\)\s*(?:--?\s*)?", r"\s*™ & ©.*$"],
+                "seed_field": "highlights",
+                "snippet_chars": 320,
+                "min_words": 200,
+                "max_words": 300,
+                "system": "s",
+                "instruction": "{words} {snippet}",
+            }
+        }
+        namespace = {
+            "GENRES": specs,
+            "REGISTERS": ("news_long",),
+            "N_PER_GENRE": 150,
+            "HUMAN_START": 0,
+            "SNIPPET_CHARS": 200,
+            "norm_text": lambda text: " ".join(text.split()),
+            "make_snippet": lambda text, limit: text[:limit],
+            "re": re,
+        }
+        exec(compile(ast.Module(body=fn, type_ignores=[]), str(cell), "exec"), namespace)
+        humans = namespace["load_humans"]()
+    finally:
+        if saved is None:
+            sys.modules.pop("datasets", None)
+        else:
+            sys.modules["datasets"] = saved
+
+    assert [h["id"] for h in humans] == ["news_long-0000", "news_long-0001"], humans
+    assert [h["human_words"] for h in humans] == [210, 210], humans
+    assert humans[0]["text"].startswith("Alpha body sentence."), humans[0]["text"][:80]
+    assert "(CNN)" not in humans[0]["text"] and "©" not in humans[0]["text"], humans[0]["text"][-80:]
+    assert humans[0]["prompt"] == "• A city council voted on the budget.", humans[0]["prompt"]
+
+
+def test_the_long_news_spec_is_the_apache_corpus():
+    cell = ROOT / "colab" / "external_gate.py"
+    tree = ast.parse(cell.read_text(encoding="utf-8"))
+    node = next(
+        n
+        for n in tree.body
+        if isinstance(n, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "GENRES" for t in n.targets)
+    )
+    namespace = {}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), str(cell), "exec"), namespace)
+    spec = namespace["GENRES"]["news_long"]
+    assert spec["dataset"] == "abisee/cnn_dailymail", spec
+    assert spec["config"] == "3.0.0", spec
+    assert spec["human_label"] is None, spec
+    assert spec["max_new_tokens"] == 1200, spec
+    assert "Apache" in spec["attribution"], spec
+
+
+def test_a_long_register_raises_the_generation_cap():
+    src = (ROOT / "colab" / "external_gate.py").read_text(encoding="utf-8")
+    assert 'GENRES[r["genre"]].get("max_new_tokens", 640)' in src, "the per-register cap is gone"
+
 def test_a_frozen_gate_cannot_be_relabelled_by_gen_model():
     """GEN_MODEL alone once rewrote the meta on Qwen text and reported it as Mistral."""
     cell = ROOT / "colab" / "external_gate.py"
@@ -570,6 +667,9 @@ def main(argv=None):
     test_a_second_attack_slice_does_not_overwrite_the_first,
     test_the_generator_is_a_knob,
     test_the_essay_register_filters_the_human_half,
+    test_the_long_news_register_strips_the_cnn_boilerplate,
+    test_the_long_news_spec_is_the_apache_corpus,
+    test_a_long_register_raises_the_generation_cap,
     test_merge_attack_history_keeps_every_slice,
     test_the_gate_still_generates_the_ai_half,
     test_a_small_slice_still_pushes_its_partials,

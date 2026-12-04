@@ -206,6 +206,32 @@ GENRES = {
             "Return only the essay text, no title and no preamble.\n\nOpening line: {snippet}"
         ),
     },
+    "news_long": {
+        # CNN/DailyMail is Apache-2.0, so a frozen slice can publish its rows. The gate's news
+        # register is ~40-word AG News; real customers paste 600-word articles, and the fusion
+        # failed on 400-word essays. This register measures the length, not the topic.
+        "dataset": "abisee/cnn_dailymail",
+        "config": "3.0.0",
+        "split": "test",
+        "text_field": "article",
+        "human_label": None,  # no label column: every row is human news
+        "attribution": "CNN/DailyMail summarization corpus, Apache-2.0 (abisee/cnn_dailymail)",
+        # CNN rows open with "(CNN) --"; Daily Mail rows carry bylines and captions, so keep CNN
+        # only and strip the boilerplate that would otherwise be a human-only cue.
+        "filter_prefix": "(CNN)",
+        "strip_patterns": ["^\\(CNN\\)\\s*(?:--?\\s*)?", "\\s*™ & ©.*$"],
+        "seed_field": "highlights",  # the editor's summary, not a sentence lifted from the body
+        "snippet_chars": 320,
+        "min_words": 400,
+        "max_words": 800,
+        "max_new_tokens": 1200,  # 640 caps at ~480 words and would truncate every long article
+        "system": "You are a news reporter filing a story for a national outlet.",
+        "instruction": (
+            "Write a news article of about {words} words covering the story in this summary. "
+            "Use a lede, attribution and quoted sources, and keep it factual. Return only the "
+            "article body, no headline and no bullet points.\n\nSummary: {snippet}"
+        ),
+    },
 }
 SNIPPET_CHARS = 200
 
@@ -329,7 +355,10 @@ def load_humans():
     humans = []
     for genre in REGISTERS:
         spec = GENRES[genre]
-        ds = load_dataset(spec["dataset"], split=spec["split"])
+        kwargs = {"split": spec["split"]}
+        if spec.get("config"):
+            kwargs["name"] = spec["config"]
+        ds = load_dataset(spec["dataset"], **kwargs)
         text_field = spec.get("text_field", "text")
         human_idx = None
         if spec.get("human_label") is not None:
@@ -350,7 +379,12 @@ def load_humans():
         for row in ds:
             if human_idx is not None and int(row.get("label", -1)) != human_idx:
                 continue
-            text = norm_text(row.get(text_field) or "")
+            raw = row.get(text_field) or ""
+            if spec.get("filter_prefix") and not raw.startswith(spec["filter_prefix"]):
+                continue
+            for pattern in spec.get("strip_patterns", ()):
+                raw = re.sub(pattern, "", raw, count=1)
+            text = norm_text(raw)
             words = len(text.split())
             if len(text) < 80:  # a 5-word headline gives the generator nothing to work with
                 continue
@@ -359,6 +393,9 @@ def load_humans():
             if skipped < HUMAN_START:
                 skipped += 1
                 continue
+            seed = text
+            if spec.get("seed_field"):
+                seed = norm_text(row.get(spec["seed_field"]) or "")
             stars = None
             if genre == "reviews":
                 try:
@@ -375,7 +412,7 @@ def load_humans():
                     "text": text,
                     "generator": "human",
                     "source": spec["dataset"],
-                    "prompt": make_snippet(text, SNIPPET_CHARS),
+                    "prompt": make_snippet(seed, spec.get("snippet_chars", SNIPPET_CHARS)),
                     "stars": stars,
                     "human_words": words,
                 }
@@ -450,7 +487,8 @@ def generate_missing(humans, frozen):
                 target_tokens = max(
                     len(tok.encode(rec["text"], add_special_tokens=False)) for rec in batch
                 )
-                max_new = min(640, int(target_tokens * 1.6) + 24)
+                cap = max(int(GENRES[r["genre"]].get("max_new_tokens", 640)) for r in batch)
+                max_new = min(cap, int(target_tokens * 1.6) + 24)
                 with torch.inference_mode():
                     out = gen_model.generate(
                         **enc,

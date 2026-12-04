@@ -628,6 +628,17 @@ cut fitted on a separate essay human bank (Ghostbuster holds more human essays t
 rows), or refit the head with essay-register rows. Do not quote the fused essay numbers as a
 capability; quote them as the false-positive risk this register exposes.
 
+Long-news register (2026-12-04). `REGISTERS=news_long`, `GATE_NAME=external_gate_news_long`,
+`N_PER_GENRE=150`; `colab/external_gate.py` reads `abisee/cnn_dailymail` (3.0.0, test,
+Apache-2.0), keeps only `(CNN)` rows and strips the `(CNN)` lede prefix and the `™ & ©` trailer,
+because either would be a human-only cue; the prompt is seeded from `highlights` (the editor's
+summary), not from a sentence of the article body. About 325 of the first 4,000 test rows pass
+400-800 words (mean 592), so 150 is easy to fill. `max_new_tokens` is 1200 for this register: 640
+caps generation at ~480 words and would truncate every long article. The register exists because
+the shipped news number is measured on ~40-word AG News and the fusion failed on 400-word essays;
+if 600-word articles behave like essays, 0.8050 is a snippet artifact. Run it raw (own 1% cut) and
+fused (deployed cut) and quote both, or neither.
+
 Cost: ~150 x 417 words is ~63k generated words, one generation pass plus one scoring pass on a
 T4. Do not set `FUSION_DIR` for the first read: the stored cut is fitted on news/reviews, so an
 essay run is scored raw at its own pooled human 1%-FPR quantile, which is the comparable number.

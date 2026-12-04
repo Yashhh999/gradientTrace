@@ -11,6 +11,13 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-04
 
+- Added the `news_long` register: CNN/DailyMail 3.0.0 test rows, CNN-only, `(CNN)` and copyright
+  boilerplate stripped, prompts seeded from `highlights`, and a per-register `max_new_tokens=1200`
+  because 640 would truncate every long article. The gate now supports label-less datasets, prefix
+  filters, strip patterns and seed fields, pinned by four tests. README limitations now state the
+  long-form failure and the web guard. This register tests whether the 0.8050 news claim survives
+  article length; it is unmeasured until the raw and fused runs exist.
+
 - The web page no longer issues a verdict on long passages. Above `CALIBRATED_MAX_WORDS`
   (default 200) `/api/score` now returns `long_form: true`, `flag_reliable: false` and the
   essay-bank note, and the page shows "OUT OF CALIBRATION - not a verdict" instead of a flag.

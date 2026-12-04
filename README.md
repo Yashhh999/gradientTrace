@@ -376,6 +376,15 @@ over DDP - iteration speed beats one slightly faster job.
 ## Limitations
 
 - Scores are evidence, not proof. Expect false positives on atypical human prose.
+
+- The deployed fusion is only calibrated for short passages. At the shipped cut (0.8810) it
+  flagged 59-62% of genuine human essays across two independent 150-essay banks, and even at its
+  own 1% cut it is worse than the bare detector on that register (0.4067 against 0.5533). The bare
+  detector catches 44-55% of Qwen2.5-3B student essays at ~1% human FPR, but its probabilities are
+  saturated there (mean human 0.9866), so a percentage is not a verdict on long text.
+  `web/server.py` refuses a verdict above `CALIBRATED_MAX_WORDS` (default 200) for that reason.
+  Do not quote essay or article-length claims until `external_gate_news_long` is measured
+  (AGENTS 7.5).
 - Humanized/paraphrased machine text remains the hard failure mode; the
   `test_humanized` slice exists to keep that honest, not to claim it is solved.
 

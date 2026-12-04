@@ -391,6 +391,10 @@ training, but the gap is not all family: `external_gate_qwen_7b` (Qwen2.5-7B-Ins
 150/genre, raw) scores 0.7000, so 11 of the 24 points are generator scale and 13 are generator
 family. Quote TPR@1% per family and per size; one headline number is a property of the holdout
 and the model size you happened to pick. AGENTS 7.5 has the table.
+- The commercial detectors people compare against (ZeroGPT, GPTZero, Originality) are APIs, not
+  checkpoints, so the open-baseline table cannot speak for them. `colab/gate_head2head.py` sends the
+  same frozen rows to the two self-serve APIs and reports their TPR at their own 1% FPR point
+  beside ours (AGENTS 7.13). A vendor screenshot is not a measurement; this cell is.
 - A detector trained today degrades against next quarter's generators. Keep the
   `ai_frontier` slice fresh and retrain on a schedule; keep an eval set that
   never enters training.

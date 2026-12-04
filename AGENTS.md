@@ -115,17 +115,19 @@ colab/
   build_news.py       paired clean-news builder -> Hub v2/news_pairs.jsonl (v2 local.jsonl)
 build_paraphrase.py paraphrase attack slice: rewrites the gate's AI rows with a second
                     generator -> Hub $GATE_NAME_paraphrase.jsonl (see 7.11)
+  gate_head2head.py   hosted detectors (GPTZero/ZeroGPT) on the frozen rows: TPR@1% per register (7.13)
 data/example_local.jsonl  schema example for prompt-paired `local.jsonl`
 tests/test_metrics.py     metric unit tests
 tests/test_hybrid.py      stylometry + fold-safety tests (numpy/sklearn only)
 tests/test_hybrid_inference.py  embedding extraction and saved-fusion round trip (needs torch)
 tests/test_gate_report.py     gate report contract + the numbers docs quote; --replay rescoring
 tests/test_paraphrase_slice.py paraphrase builder contract: resume keys, no un-attacked rows
+tests/test_gate_head2head.py   hosted-detector contracts, 1% cut, resume cache (no network)
 web/
 server.py percentage web UI (stdlib http.server) around HybridScorer + the published fusion
 index.html one page: fused % and detector % against the cut, drawn before the first score
 tests/test_web_app.py percentage/routing/cut-boundary contract (no model, no network)
-.github/workflows/ci.yml compileall + metric, hybrid, gate, paraphrase, and web tests
+.github/workflows/ci.yml compileall + metric, hybrid, gate, paraphrase, head-to-head, and web tests
 CHANGELOG.md    append-only dated run log (all pilot and 150k gates, diagnoses, dead ends)
 ```
 
@@ -1052,6 +1054,36 @@ trip) needs no torch and no network. The real model is exercised by starting the
 scoring the presets; on 2026-12-03 it returned 98.59% fused / 99.89% detector for the
 formulaic preset and 8.33% / 58.00% for the plain one.
 
+### 7.13 Hosted-detector head-to-head (`colab/gate_head2head.py`)
+
+The 7.10 table is a proxy: its checkpoints are open weights, while the products people actually
+compare against (ZeroGPT, GPTZero, Originality) are closed APIs. This cell closes that gap for the
+two self-serve APIs on the same frozen rows and the same metric the project ships on: TPR at each
+system's own 1% human-FPR point, pooled and per register, beside the provider's default decision.
+
+- Endpoints and auth are pinned in the cell: GPTZero `POST https://api.gptzero.me/v2/predict/text`
+  with `x-api-key` and `{"document": ...}`, response `documents[0].class_probabilities.ai`;
+  ZeroGPT `POST https://api.zerogpt.com/api/detect/detectText` with `ApiKey` and
+  `{"input_text": ...}`, response `data.fakePercentage` (0-100). Neither label is trusted: a
+  payload without `P(ai)` / `fakePercentage` raises instead of being read as human.
+- The provider's own verdict is stored per row (`document_classification != HUMAN_ONLY`;
+  `isHuman == False`) and reported as `default_decision`, because the number a user sees is the
+  product's flag, not its probability.
+- Rows are cached to `$H2H_NAME_<provider>.jsonl` on the Hub after every 25 calls and skipped on
+  re-run, so a killed or rate-limited run resumes instead of paying twice. The frozen gate is
+  103k words: about $4.30 on ZeroGPT's $0.042/1k list, credits on GPTZero.
+- A pilot sets `H2H_LIMIT_PER_GENRE`, which takes the first N rows of *each label* in each
+  register. A small slice cannot realize a 1% cut (1/25 humans is 4%), so the report prints the
+  realized `fpr_at_cut` next to every TPR and the run quotes both.
+- `H2H_MOCK=1` runs the loop on hash scores without keys or money; the report is stamped
+  `"mock": true` and is never quotable. There is no `FUSION_DIR` here: this cell never loads our
+  detector. The gate's own report is attached as `ours` only when a report's `gate_sample_ids`
+  match this exact population, so a pilot never borrows the full gate's headline.
+- 401/403 stops with the key variable to set, 402 with an empty balance, 429/5xx retry with
+  backoff. Keys come from Kaggle secrets and are never printed.
+
+Tests: `tests/test_gate_head2head.py` pins both endpoints, both parsers, the 1%-FPR arithmetic,
+the resume cache and the no-key-printing rule; CI runs it without network or money.
 ---
 
 ## 8. Metrics and how to report them

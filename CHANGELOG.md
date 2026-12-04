@@ -9,6 +9,8 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ---
 
+## 2026-12-04
+
 - First paraphrase-attack measurement, from the 2026-12-03 Kaggle run that built
   `external_gate_v1_paraphrase.jsonl` (800 rows, Qwen2.5-3B edit pass on the gate's own AI rows)
   and scored it in the same gate run. At the shipped 0.8810 cut: pooled `tpr@cut` 0.6162 against
@@ -18,6 +20,12 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   removing it. Survival (10.6% of caught originals escaped) is the number to pair with the clean
   TPR; this is the weak attack and a different-family humanizer is still unmeasured. No clean
   number moved. AGENTS 7.5/7.11 carry the table and the caveat.
+
+- Added `colab/gate_head2head.py`: the frozen 1,600 rows go to ZeroGPT's and GPTZero's own APIs
+  and are scored at each provider's 1% human-FPR point, pooled and per register, beside its default
+  decision and, when the sample ids match, our gate report. Rows cache to the Hub every 25 calls so
+  a killed run resumes; `H2H_MOCK=1` exercises the whole loop without keys or money. No detector
+  was loaded and no number moved; the first live run is what will fill the market table.
 
 ## 2026-12-03
 

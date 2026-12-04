@@ -24,5 +24,7 @@ jobs:
         run: python tests/test_gate_report.py
       - name: Paraphrase slice contract tests
         run: python tests/test_paraphrase_slice.py
+      - name: Hosted-detector head-to-head contract tests
+        run: python tests/test_gate_head2head.py
       - name: Percentage web UI contract tests
         run: python tests/test_web_app.py

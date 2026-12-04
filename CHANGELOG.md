@@ -11,6 +11,11 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-04
 
+- Raw bank run on the disjoint essay slice: AUROC 0.9820, TPR@1% 0.4400 at `fpr@cut` 0.0067,
+  `fpr@0.5` 0.9933. Against the eval slice's 0.5533, the bare detector's essay recall is ~0.44-0.55
+  across two populations; AUROC is stable and the 1% tail is what varies. Essay mode is the bare
+  detector at its own cut, never the fusion.
+
 - Bank replication of the essay failure: a disjoint 150-human slice, still fused because
   `FUSION_DIR` leaked from the previous cell, gives `fpr@cut` 0.6200 at TPR 1.0000 and TPR@1%
   0.4467. Two populations now agree that the shipped cut flags ~60% of human essays, so it is a

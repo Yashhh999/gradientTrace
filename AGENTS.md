@@ -615,8 +615,13 @@ Bank replication (2026-12-04, `external_gate_essays_bank`, 150 different Ghostbu
 fresh AI rows, accidentally still fused because `FUSION_DIR` was exported from the previous cell):
 AUROC 0.9541, TPR@1% 0.4467, TPR@cut 1.0000 at `fpr@cut` 0.6200, pairwise 0.9733, matched 0.9539.
 The fused failure is therefore not an artifact of one human population: two disjoint banks both
-flag ~60% of human essays at the shipped cut. The raw-detector bank run is still owed, and the
-startup line now prints `fusion=` so the leak is visible.
+flag ~60% of human essays at the shipped cut. Raw bank run (2026-12-04, `external_gate_essays_bank`, raw, own 1% cut 0.9998): AUROC 0.9820,
+TPR@1% 0.4400, `fpr@cut` 0.0067, `fpr@0.5` 0.9933, pairwise 0.9933, matched 0.9824. Against the
+eval slice's 0.5533 this puts the bare detector's essay recall at roughly 0.44-0.55 across two
+independent 150-essay populations, midpoint ~0.50 with seed and population variance inside the
+range. AUROC is stable at 0.982, so the ranking transfers and the 1% tail does not. Essay mode is
+'bare detector at its own 1% cut', never the fusion, and the quotable sentence is the range, not
+the best number. The startup line prints `fusion=` so the state is visible.
 
 Register-aware operation is now the first product task: route essays to the bare detector with a
 cut fitted on a separate essay human bank (Ghostbuster holds more human essays than the 150 eval

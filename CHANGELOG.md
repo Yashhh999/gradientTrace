@@ -33,7 +33,7 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 - The paid comparison is blocked, not broken: ZeroGPT still answers `403 Not enough credits` at
   the preflight, and a funded key could not be obtained, so no vendor row exists yet.
   Added the free alternative instead: `desklib/ai-text-detector-v1.01` (MIT, RAID leaderboard
-  leader, essay-heavy training) joins `gate_baselines.py`, whose head is vendored from the official
+  leader, mixed-domain RAID training) joins `gate_baselines.py`, whose head is vendored from the official
   repo because `AutoModelForSequenceClassification` cannot load it. `BASE_DEVICE` now picks CUDA
   when present. The checkpoint's 392 tensors are `model.*` plus a 1x1024 `classifier`, matching the
   vendored class; its gate score is not run yet, so this entry quotes no number.

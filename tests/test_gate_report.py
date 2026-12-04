@@ -515,6 +515,32 @@ def test_the_long_news_register_strips_the_cnn_boilerplate():
     assert humans[0]["prompt"] == "• A city council voted on the budget.", humans[0]["prompt"]
 
 
+def test_pair_truncation_matches_the_halves():
+    """Length alone separated the first long-news run; the gate must cut both halves."""
+    cell = ROOT / "colab" / "external_gate.py"
+    tree = ast.parse(cell.read_text(encoding="utf-8"))
+    fns = [
+        n
+        for n in tree.body
+        if isinstance(n, ast.FunctionDef) and n.name in {"truncate_words", "pair_truncate"}
+    ]
+    assert len(fns) == 2, "the truncation helpers are gone"
+    namespace = {"GENRES": {"news_long": {"pair_truncate": True}, "news": {}}}
+    exec(compile(ast.Module(body=fns, type_ignores=[]), str(cell), "exec"), namespace)
+    rows = [
+        {
+            "genre": "news_long",
+            "pair_id": "p1",
+            "text": "One. Two. Three. Four. Five. Six. Seven. Eight.",
+        },
+        {"genre": "news_long", "pair_id": "p1", "text": "Alpha. Beta. Gamma. Delta. Epsilon."},
+        {"genre": "news", "pair_id": "p2", "text": "Kept as is."},
+    ]
+    namespace["pair_truncate"](rows)
+    assert rows[0]["text"] == "One. Two. Three. Four. Five.", rows[0]["text"]
+    assert rows[1]["text"] == "Alpha. Beta. Gamma. Delta. Epsilon.", rows[1]["text"]
+    assert rows[2]["text"] == "Kept as is.", "a register without the flag must not be touched"
+
 def test_the_long_news_spec_is_the_apache_corpus():
     cell = ROOT / "colab" / "external_gate.py"
     tree = ast.parse(cell.read_text(encoding="utf-8"))
@@ -669,6 +695,7 @@ def main(argv=None):
     test_the_essay_register_filters_the_human_half,
     test_the_long_news_register_strips_the_cnn_boilerplate,
     test_the_long_news_spec_is_the_apache_corpus,
+    test_pair_truncation_matches_the_halves,
     test_a_long_register_raises_the_generation_cap,
     test_merge_attack_history_keeps_every_slice,
     test_the_gate_still_generates_the_ai_half,

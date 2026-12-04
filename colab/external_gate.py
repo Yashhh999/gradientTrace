@@ -225,6 +225,7 @@ GENRES = {
         "min_words": 400,
         "max_words": 800,
         "max_new_tokens": 1200,  # 640 caps at ~480 words and would truncate every long article
+        "pair_truncate": True,  # the generator stops early; score both halves at one length
         "system": "You are a news reporter filing a story for a national outlet.",
         "instruction": (
             "Write a news article of about {words} words covering the story in this summary. "
@@ -569,6 +570,30 @@ if frozen_gens:
 generate_missing(humans, frozen)
 frozen = load_frozen(gate_path)
 
+def truncate_words(text, limit):
+    words = text.split()
+    if limit <= 0 or len(words) <= limit:
+        return text
+    window = " ".join(words[:limit])
+    cut = max(window.rfind(". "), window.rfind("! "), window.rfind("? "))
+    if cut > len(window) * 0.8:
+        window = window[: cut + 1]
+    return window.strip()
+
+
+def pair_truncate(rows):
+    """Cut each human/AI pair to the shorter side. At article length the generator stops
+    early (343 words against 581-word humans), and that gap alone separates the classes."""
+    groups = {}
+    for rec in rows:
+        if GENRES[rec["genre"]].get("pair_truncate"):
+            groups.setdefault((rec["genre"], rec["pair_id"]), []).append(rec)
+    for group in groups.values():
+        limit = min(len(rec["text"].split()) for rec in group)
+        for rec in group:
+            rec["text"] = truncate_words(rec["text"], limit)
+    return groups
+
 records = []
 missing_pairs = 0
 for rec in humans:
@@ -582,6 +607,7 @@ for rec in humans:
     else:
         missing_pairs += 1
 require_ai(records)
+pair_truncate(records)
 print(
     f"[gate] scoring {len(records)} rows ({missing_pairs} missing);"
     f" human {sum(r['label'] == 0 for r in records)},"
@@ -600,6 +626,7 @@ meta = {
     "registers": list(REGISTERS),
     "genres": {name: GENRES[name]["dataset"] for name in REGISTERS},
     "attribution": {name: GENRES[name]["attribution"] for name in REGISTERS if "attribution" in GENRES[name]},
+    "pair_truncate": [name for name in REGISTERS if GENRES[name].get("pair_truncate")],
     "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
 }
 meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")

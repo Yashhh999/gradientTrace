@@ -11,6 +11,12 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-04
 
+- The first `news_long` run is a length confound, not a result: Qwen2.5-3B stopped at a mean 343
+  words against 581-word humans, and raw and fused both scored AUROC 1.0000. The fused human side
+  still measures FPR: 5/150 (0.0333) at the 0.8810 cut, so the essay failure is register-specific
+  rather than length. `pair_truncate` cuts each human/AI pair to the shorter side at a sentence
+  boundary before scoring; requote from the truncated rerun only.
+
 - Added the `news_long` register: CNN/DailyMail 3.0.0 test rows, CNN-only, `(CNN)` and copyright
   boilerplate stripped, prompts seeded from `highlights`, and a per-register `max_new_tokens=1200`
   because 640 would truncate every long article. The gate now supports label-less datasets, prefix

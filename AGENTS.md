@@ -639,6 +639,15 @@ the shipped news number is measured on ~40-word AG News and the fusion failed on
 if 600-word articles behave like essays, 0.8050 is a snippet artifact. Run it raw (own 1% cut) and
 fused (deployed cut) and quote both, or neither.
 
+The first run (2026-12-04) is a length confound, not a result: Qwen2.5-3B stopped at a mean 343
+words (median 341, range 158-563) against 581-word humans, and that gap alone produced AUROC
+1.0000 raw and 1.0000 fused. `pair_truncate` now cuts each human/AI pair to the shorter side at a
+sentence boundary before scoring, so a rerun is the only quotable TPR. The fused human side is
+still an FPR measurement: at the deployed 0.8810 cut it flagged 5/150 human articles (0.0333),
+against 0/150 raw at 0.9997, so the essay collapse is register-specific, not "long text" as a
+category. The generator also says "CNN" far less than the human articles do (8/150 against
+82/150); truncation does not remove that content cue, keep it in the caveat.
+
 Cost: ~150 x 417 words is ~63k generated words, one generation pass plus one scoring pass on a
 T4. Do not set `FUSION_DIR` for the first read: the stored cut is fitted on news/reviews, so an
 essay run is scored raw at its own pooled human 1%-FPR quantile, which is the comparable number.

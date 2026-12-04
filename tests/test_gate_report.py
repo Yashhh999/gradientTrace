@@ -420,12 +420,15 @@ def test_the_essay_register_filters_the_human_half():
             "GENRES": specs,
             "REGISTERS": ("essays",),
             "N_PER_GENRE": 150,
+            "HUMAN_START": 0,
             "SNIPPET_CHARS": 200,
             "norm_text": lambda text: " ".join(text.split()),
             "make_snippet": lambda text, limit: text[:limit],
         }
         exec(compile(ast.Module(body=fn, type_ignores=[]), str(cell), "exec"), namespace)
         humans = namespace["load_humans"]()
+        namespace["HUMAN_START"] = 1  # a calibration bank must not reuse the eval slice's humans
+        offset = namespace["load_humans"]()
     finally:
         if saved is None:
             sys.modules.pop("datasets", None)
@@ -436,6 +439,7 @@ def test_the_essay_register_filters_the_human_half():
     assert [h["human_words"] for h in humans] == [261, 260], humans
     assert all(h["label"] == 0 and h["generator"] == "human" for h in humans)
     assert all(h["source"] == "fake/essays" for h in humans)
+    assert [h["human_words"] for h in offset] == [260], offset
 
 def test_a_frozen_gate_cannot_be_relabelled_by_gen_model():
     """GEN_MODEL alone once rewrote the meta on Qwen text and reported it as Mistral."""

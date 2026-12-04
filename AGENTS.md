@@ -602,6 +602,9 @@ the last percentile: at 5% FPR the same scores catch 0.9267 (threshold 0.99974).
 called everything above 0.5 AI would flag almost every human essay. Quote the 1% number, pair it
 with the 5% one, and never the 0.5 verdict.
 
+A second slice of the same register sets `HUMAN_START=150` (recorded in the meta as `human_start`)
+so a calibration bank never shares humans with the eval slice it calibrates for.
+
 Fused essay run (2026-12-04, same 300 rows, `FUSION_DIR=Yashhh999/gradientTrace-v2-pilot/fusions/
 stylo-ext`): AUROC 0.9583, TPR@1% 0.4067, TPR@cut 1.0000 at `fpr@cut` 0.5867, `fpr@0.5` 0.8800,
 matched 0.9574. At the deployed 0.8810 cut the product catches every AI essay and flags 88 of 150

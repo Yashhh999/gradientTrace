@@ -15,6 +15,9 @@ GEN_MODEL = os.environ.get("GEN_MODEL", "Qwen/Qwen2.5-3B-Instruct")
 GATE_REPO = "Yashhh999/gradientTrace"   # where the frozen gate dataset lives
 GATE_NAME = os.environ.get("GATE_NAME", "external_gate_v1") # frozen file stem; a panel member sets its own
 N_PER_GENRE = int(os.environ.get("N_PER_GENRE", "400"))
+# A second slice of the same register starts past the first slice's humans: a cut fitted on slice
+# A must never be the cut slice B is validated with, or the 1% claim is fitted on its own test set.
+HUMAN_START = int(os.environ.get("HUMAN_START", "0"))
 GEN_BATCH = 8
 GEN_DEVICE_MAP = os.environ.get("GEN_DEVICE_MAP", "auto") # auto splits a 7B member over two T4s
 TEMPERATURE = 0.8
@@ -342,6 +345,7 @@ def load_humans():
             else:
                 human_idx = int(want)
         lo, hi = spec.get("min_words", 0), spec.get("max_words", 10**9)
+        skipped = 0
         picked = 0
         for row in ds:
             if human_idx is not None and int(row.get("label", -1)) != human_idx:
@@ -351,6 +355,9 @@ def load_humans():
             if len(text) < 80:  # a 5-word headline gives the generator nothing to work with
                 continue
             if words < lo or words > hi:  # the AI half is asked for this row's own length
+                continue
+            if skipped < HUMAN_START:
+                skipped += 1
                 continue
             stars = None
             if genre == "reviews":
@@ -550,6 +557,7 @@ meta = {
     "temperature": TEMPERATURE,
     "top_p": TOP_P,
     "n_per_genre": N_PER_GENRE,
+    "human_start": HUMAN_START,
     "snippet_chars": SNIPPET_CHARS,
     "registers": list(REGISTERS),
     "genres": {name: GENRES[name]["dataset"] for name in REGISTERS},

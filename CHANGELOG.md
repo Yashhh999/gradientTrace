@@ -11,6 +11,10 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-04
 
+- `HUMAN_START` (env, default 0, recorded in meta) lets a second slice of a register take
+  different humans, so a calibration bank cannot share rows with the eval slice. The essay test
+  now asserts the offset picks the next eligible human.
+
 - Fused essay run on the same 300 rows: AUROC 0.9583, TPR@1% 0.4067, and at the deployed
   0.8810 cut TPR 1.0000 with `fpr@cut` 0.5867 - the shipped product flags 88 of 150 human
   essays on this register. The fusion is also worse than the bare detector at its own 1% cut

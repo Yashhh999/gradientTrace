@@ -54,6 +54,11 @@ STYLO_NAMES = [
     "parens_rate", "dash_rate", "ellipsis_rate", "exclaim_rate", "question_rate",
     "markdown_rate", "newline_rate", "sent_std_words", "ttr", "hapax_rate",
     "trigram_repeat",
+    # Length is a main effect, not a rate: every other stylometric column is per-word, so the
+    # head can only see length through the rates that correlate with it. The essay slice is
+    # 300-640 words against the gate's 40-130, and the detector's own logit drifts with length.
+    # Appended last so existing fusion.json indices and column order stay valid.
+    "log_words",
 ]
 VECTOR_NAMES = ["knn_human", "knn_ai", "knn_margin", "knn_human_frac", "centroid_margin"]
 DETECTOR_NAMES = ["det_logit"]
@@ -136,6 +141,7 @@ def stylometry(text: str) -> dict[str, float]:
         "ttr": len(unique) / n,
         "hapax_rate": rate(sum(1 for c in counts.values() if c == 1)),
         "trigram_repeat": repeats / len(trigrams) if trigrams else 0.0,
+        "log_words": math.log1p(n),
     }
 
 
@@ -237,21 +243,30 @@ def assemble(names, X_static, vectors) -> np.ndarray:
     return np.column_stack(cols)
 
 
-def oof_fusion(names, X_static, embeddings, labels, groups, strat, k: int = K_NEIGHBOURS, seed: int = 0, folds: int = 5):
+def oof_fusion(names, X_static, embeddings, labels, groups, strat, k: int = K_NEIGHBOURS, seed: int = 0, folds: int = 5, cv_groups=None):
     """Out-of-fold logistic fusion where vector features are rebuilt inside every fold.
 
     Vector features for a scored row may only see references from the training side, otherwise
-    the k-NN columns leak the held-out labels and the reported gain is fiction.
+    the k-NN columns leak the held-out labels and the reported gain is fiction. Pass
+    cv_groups to keep a prompt's human/AI pair on one side of every fold: plain
+    StratifiedKFold splits the pair, so the scored half is judged by a head that saw its
+    topic twin, and the OOF number is optimistic for the same reason the k-NN columns are.
     """
     from sklearn.linear_model import LogisticRegression
-    from sklearn.model_selection import StratifiedKFold
+    from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
     from sklearn.preprocessing import StandardScaler
 
     labels = np.asarray(labels)
     uses_vectors = any(name in VECTOR_NAMES for name in names)
     probs = np.zeros(len(labels), dtype=np.float64)
     coefs = []
-    for tr, te in StratifiedKFold(folds, shuffle=True, random_state=seed).split(X_static, strat):
+    if cv_groups is None:
+        splits = StratifiedKFold(folds, shuffle=True, random_state=seed).split(X_static, strat)
+    else:
+        splits = StratifiedGroupKFold(folds, shuffle=True, random_state=seed).split(
+            X_static, strat, cv_groups
+        )
+    for tr, te in splits:
         if uses_vectors:
             V_tr = vector_features(embeddings, labels, groups, tr, tr, k)
             V_te = vector_features(embeddings, labels, groups, te, tr, k)

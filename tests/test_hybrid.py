@@ -8,6 +8,7 @@ import numpy as np
 from gradienttrace.hybrid import (
     DETECTOR_NAMES,
     FEATURES,
+    STATIC_NAMES,
     STYLO_NAMES,
     VECTOR_NAMES,
     Fusion,
@@ -87,6 +88,28 @@ def test_fusion_json_roundtrip():
     assert np.allclose(scores, restored.predict(X))
     assert restored.threshold == 0.42
     assert FEATURES[0] == "det_logit" and len(FEATURES) == 1 + len(STYLO_NAMES) + len(VECTOR_NAMES)
+
+def test_length_is_an_explicit_feature():
+    short = stylometry("One short sentence.")
+    long = stylometry("One short sentence. " * 40)
+    assert "log_words" in STYLO_NAMES
+    assert long["log_words"] - short["log_words"] > 1.0, "length barely moved"
+    assert all(np.isfinite(list(long.values()))), "non-finite feature"
+    assert list(stylometry(""))[-1] == "log_words", "length must stay the last column"
+
+def test_grouped_oof_accepts_pair_groups():
+    rng = np.random.default_rng(0)
+    n = 60
+    y = np.tile([0, 1], n // 2)
+    groups = np.repeat(np.arange(n // 2), 2)
+    genres = np.array(["news"] * n)
+    X = rng.normal(size=(n, len(STATIC_NAMES)))
+    probs, _, fusion, X_all = oof_fusion(
+        ["det_logit", "log_words"], X, None, y, groups, stratify(y, genres),
+        folds=5, cv_groups=groups,
+    )
+    assert probs.shape == (n,) and np.all((probs > 0) & (probs < 1))
+    assert X_all.shape == (n, 2) and fusion.names == ["det_logit", "log_words"]
 
 
 if __name__ == "__main__":

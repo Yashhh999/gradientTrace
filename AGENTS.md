@@ -951,7 +951,7 @@ it next to a deployed fusion changes nothing; keeping the pair matching is what 
 
 How the market compares, measured on our own gate rather than on vendor claims. Scores every
 publicly available checkpoint on `external_gate_v1` with the same metric the project is judged on,
-on CPU. Label conventions are never assumed: each checkpoint's `config.id2label` is read and
+on the first CUDA device when one is present (`BASE_DEVICE` overrides), CPU otherwise. Label conventions are never assumed: each checkpoint's `config.id2label` is read and
 printed, an override table covers checkpoints that ship generic `label_0/label_1` names (with the
 sibling-checkpoint evidence recorded inline), and anything still unresolved is scored in both
 directions because AUROC flips to 1-a under a wrong assignment.
@@ -976,6 +976,11 @@ Recorded 2026-11-04, pooled TPR@1% FPR / news / reviews, with pooled AUROC:
   operating metric.
 - The commercial leaders (Originality, Pangram, GPTZero, Copyleaks) are API-only and were **not**
   tested; the open checkpoints above are proxies. An API key turns this into a real market test.
+- `desklib/ai-text-detector-v1.01` (MIT, RAID leaderboard leader) is wired in as the strongest
+  local proxy. Its config names a custom class and ships no id2label, so the official mean-pool +
+  linear head is vendored rather than guessed: the checkpoint holds 392 tensors, `model.*` plus a
+  1x1024 `classifier`, which that class matches exactly. One logit means `sigmoid` is P(AI); it is
+  never softmaxed. Its 1,600-row score has not been run yet, so no row is quoted.
 
 
 ### 7.11 Paraphrase attack slice (`colab/build_paraphrase.py`)

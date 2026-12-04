@@ -22,12 +22,16 @@ BATCH = 16
 MAX_LEN = 512
 
 CANDIDATES = [
+    "desklib/ai-text-detector-v1.01",
     "openai-community/roberta-large-openai-detector",
     "openai-community/roberta-base-openai-detector",
     "fakespot-ai/roberta-base-ai-text-detection-v1",
     "tabularisai/ai-text-detection",
     "shunya510hi/gpt4-text-detector",
 ]
+
+# One-logit checkpoints score P(AI) with sigmoid instead of softmax over two classes.
+SIGMOID_MODELS = {"desklib/ai-text-detector-v1.01"}
 
 AI_WORDS = ("ai", "gpt", "machine", "generated", "fake", "bot", "synthetic", "model", "not-human", "non-human")
 HUMAN_WORDS = ("human", "real", "true", "authentic", "natural", "original")
@@ -44,7 +48,15 @@ sys.path.insert(0, repo_dir())
 
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
+import torch.nn as nn  # noqa: E402
 from huggingface_hub import hf_hub_download  # noqa: E402
+from transformers import (  # noqa: E402
+    AutoConfig,
+    AutoModel,
+    AutoModelForSequenceClassification,
+    AutoTokenizer,
+    PreTrainedModel,
+)
 
 from gradienttrace.metrics import binary_detection_metrics  # noqa: E402
 
@@ -79,15 +91,42 @@ def ai_label_index(config, model_id):
     return ai[0], id2label
 
 
+class DesklibAIDetectionModel(PreTrainedModel):
+    """Mean-pool + linear head, vendored from github.com/desklib/ai-text-detector (MIT).
+
+    The checkpoint names this class in its config and ships no id2label, so
+    AutoModelForSequenceClassification cannot load it; the official head is copied verbatim
+    rather than guessed, because a different pooling would silently change every score.
+    """
+
+    config_class = AutoConfig
+
+    def __init__(self, config):
+        super().__init__(config)
+        self.model = AutoModel.from_config(config)
+        self.classifier = nn.Linear(config.hidden_size, 1)
+        self.init_weights()
+
+    def forward(self, input_ids, attention_mask=None):
+        last = self.model(input_ids, attention_mask=attention_mask)[0]
+        mask = attention_mask.unsqueeze(-1).expand(last.size()).float()
+        pooled = (last * mask).sum(dim=1) / torch.clamp(mask.sum(dim=1), min=1e-9)
+        return {"logits": self.classifier(pooled)}
+
+
 @torch.inference_mode()
-def score(model, tok, texts, ai_index, device, batch=BATCH):
+def score(model, tok, texts, ai_index, device, batch=BATCH, sigmoid=False):
     order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
     probs = np.zeros(len(texts), dtype=np.float64)
     for start in range(0, len(texts), batch):
         idx = order[start : start + batch]
         enc = tok([texts[i] for i in idx], truncation=True, max_length=MAX_LEN, padding=True, return_tensors="pt").to(device)
         out = model(**enc)
-        p = torch.softmax(out.logits.float(), dim=-1)[:, ai_index].cpu().numpy()
+        logits = out["logits"] if isinstance(out, dict) else out.logits
+        if sigmoid:
+            p = torch.sigmoid(logits.view(-1).float()).cpu().numpy()
+        else:
+            p = torch.softmax(logits.float(), dim=-1)[:, ai_index].cpu().numpy()
         probs[idx] = p
     return probs
 
@@ -116,14 +155,12 @@ def report(tag, probs, y, genre):
 
 
 def main():
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
-
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="", help="substring filter on model ids")
     ap.add_argument("--max-rows", type=int, default=0, help="debug: score only the first N rows")
     args = ap.parse_args()
 
-    device = torch.device("cpu")
+    device = torch.device(os.environ.get("BASE_DEVICE", "cuda" if torch.cuda.is_available() else "cpu"))
     torch.set_num_threads(max(1, (os.cpu_count() or 4) - 1))
     rows = gate_rows()
     texts = [r["text"] for r in rows]
@@ -140,10 +177,20 @@ def main():
         started = time.monotonic()
         try:
             tok = AutoTokenizer.from_pretrained(mid)
-            model = AutoModelForSequenceClassification.from_pretrained(mid).to(device).eval()
+            if mid in SIGMOID_MODELS:
+                cfg = AutoConfig.from_pretrained(mid)
+                model = DesklibAIDetectionModel.from_pretrained(mid, config=cfg).to(device).eval()
+            else:
+                model = AutoModelForSequenceClassification.from_pretrained(mid).to(device).eval()
         except Exception as exc:
             print("%-42s FAILED to load %s: %s" % (mid, type(exc).__name__, str(exc)[:160]), flush=True)
             out[mid] = {"error": "%s: %s" % (type(exc).__name__, str(exc)[:200])}
+            continue
+        if mid in SIGMOID_MODELS:
+            probs = score(model, tok, texts, 0, device, sigmoid=True)
+            print("%-42s sigmoid P(AI), one logit  %.0fs" % (mid, time.monotonic() - started), flush=True)
+            out[mid] = {"sigmoid": True, "seconds": round(time.monotonic() - started), **report(mid, probs, y, genre)}
+            del model
             continue
         try:
             ai_index, id2label = ai_label_index(model.config, mid)

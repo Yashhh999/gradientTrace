@@ -30,6 +30,14 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   `{"success": false, "code": 403, "message": "Not enough credits"}`, so the cell now probes one
   sentence, treats 401/402/403 as fatal, and never pushes an empty cache.
 
+- The paid comparison is blocked, not broken: ZeroGPT still answers `403 Not enough credits` at
+  the preflight, and the dashboard would not issue a usable key, so no vendor row exists yet.
+  Added the free alternative instead: `desklib/ai-text-detector-v1.01` (MIT, RAID leaderboard
+  leader, essay-heavy training) joins `gate_baselines.py`, whose head is vendored from the official
+  repo because `AutoModelForSequenceClassification` cannot load it. `BASE_DEVICE` now picks CUDA
+  when present. The checkpoint's 392 tensors are `model.*` plus a 1x1024 `classifier`, matching the
+  vendored class; its gate score is not run yet, so this entry quotes no number.
+
 ## 2026-12-03
 
 - Third panel member: `external_gate_qwen_7b` (`Qwen/Qwen2.5-7B-Instruct`, 150/genre, raw),

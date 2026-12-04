@@ -11,6 +11,13 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-04
 
+- Fused essay run on the same 300 rows: AUROC 0.9583, TPR@1% 0.4067, and at the deployed
+  0.8810 cut TPR 1.0000 with `fpr@cut` 0.5867 - the shipped product flags 88 of 150 human
+  essays on this register. The fusion is also worse than the bare detector at its own 1% cut
+  (0.4067 against 0.5533), so this is a register shift in the stylometric head, not just a stale
+  threshold. Register-aware routing/calibration is now the first product task; no fused essay
+  number may be quoted as a capability.
+
 - First essay-register score (150+150, raw, own pooled 1%-FPR): AUROC 0.9824, TPR@1% 0.5533
   at FPR 0.0067, pairwise 0.9933, matched AUROC 0.9819; human and AI lengths are matched (416.5 /
   413.8 words). Essays land between news (0.8050) and reviews (0.3700). The scale is the warning:

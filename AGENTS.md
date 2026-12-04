@@ -599,9 +599,19 @@ The scale is the finding, not just the tail: mean human 0.9866 against mean AI 0
 150 human essays sit above 0.5 (`fpr@0.5` 0.9933), so the detector is saturated on formal student
 prose and its 1% cut is 0.9998, the top of the sigmoid. The separation still exists, but lives in
 the last percentile: at 5% FPR the same scores catch 0.9267 (threshold 0.99974). A product that
-called everything above 0.5 AI would flag almost every human essay, and the deployed fused cut
-(0.8810) has not been scored on this slice, so no fused essay claim exists yet. Quote the 1%
-number, pair it with the 5% one, and never the 0.5 verdict.
+called everything above 0.5 AI would flag almost every human essay. Quote the 1% number, pair it
+with the 5% one, and never the 0.5 verdict.
+
+Fused essay run (2026-12-04, same 300 rows, `FUSION_DIR=Yashhh999/gradientTrace-v2-pilot/fusions/
+stylo-ext`): AUROC 0.9583, TPR@1% 0.4067, TPR@cut 1.0000 at `fpr@cut` 0.5867, `fpr@0.5` 0.8800,
+matched 0.9574. At the deployed 0.8810 cut the product catches every AI essay and flags 88 of 150
+human essays: unusable on this register. The fusion is worse than the bare detector even at its
+own best 1% cut (0.4067 against 0.5533), so this is not only a threshold problem - the 30
+stylometric features were fitted on news/reviews and move the wrong way on long formal prose.
+Register-aware operation is now the first product task: route essays to the bare detector with a
+cut fitted on a separate essay human bank (Ghostbuster holds more human essays than the 150 eval
+rows), or refit the head with essay-register rows. Do not quote the fused essay numbers as a
+capability; quote them as the false-positive risk this register exposes.
 
 Cost: ~150 x 417 words is ~63k generated words, one generation pass plus one scoring pass on a
 T4. Do not set `FUSION_DIR` for the first read: the stored cut is fitted on news/reviews, so an

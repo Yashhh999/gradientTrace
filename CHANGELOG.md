@@ -11,6 +11,12 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-04
 
+- First essay-register score (150+150, raw, own pooled 1%-FPR): AUROC 0.9824, TPR@1% 0.5533
+  at FPR 0.0067, pairwise 0.9933, matched AUROC 0.9819; human and AI lengths are matched (416.5 /
+  413.8 words). Essays land between news (0.8050) and reviews (0.3700). The scale is the warning:
+  99.3% of human essays score above 0.5, so the raw 0.5 verdict is unusable on this register and
+  the fused 0.8810 cut is still unmeasured here. AGENTS 7.5 carries the paragraph.
+
 - Partial generation pushes now fire every 50 rows and once at the end of generation, not only
 every 200: the essay slice is 150 per genre, so the old interval never fired and a dead VM would
 have lost the whole generation. Pinned by `test_a_small_slice_still_pushes_its_partials`.

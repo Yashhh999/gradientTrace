@@ -588,6 +588,19 @@ licence is CC BY-NC-SA and this repo publishes its frozen rows; Ghostbuster is C
 meta writes its attribution under `attribution`. The trade is the missing assignment text, hence
 the opening-line prompt.
 
+First score (2026-12-04, 150 human + 150 AI, raw detector, its own pooled 1%-FPR quantile):
+AUROC 0.9824, TPR@1% 0.5533, TPR@cut 0.5533 at FPR 0.0067 (1 human in 150, the finest the slice
+resolves), pairwise accuracy 0.9933, matched AUROC 0.9819. Length does not explain it: human mean
+416.5 words against AI 413.8, medians 374.5 and 420.5. Against the same-generator gate, the essay
+register sits between the two registers the gate already had: news 0.8050, essays 0.5533, reviews
+0.3700 (raw news+reviews pooled 0.5887).
+
+The scale is the finding, not just the tail: 149 of 150 human essays score above 0.5 (`fpr@0.5`
+0.9933), so the detector is saturated on formal student prose and the 1% cut sits at 0.9998, the
+top of the sigmoid. A product that called everything above 0.5 AI would flag almost every human
+essay; the deployed fused cut (0.8810) has not been scored on this slice, so no fused essay claim
+exists yet. Quote the 1% number and never the 0.5 verdict.
+
 Cost: ~150 x 417 words is ~63k generated words, one generation pass plus one scoring pass on a
 T4. Do not set `FUSION_DIR` for the first read: the stored cut is fitted on news/reviews, so an
 essay run is scored raw at its own pooled human 1%-FPR quantile, which is the comparable number.

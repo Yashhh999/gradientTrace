@@ -11,6 +11,12 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-04
 
+- Bank replication of the essay failure: a disjoint 150-human slice, still fused because
+  `FUSION_DIR` leaked from the previous cell, gives `fpr@cut` 0.6200 at TPR 1.0000 and TPR@1%
+  0.4467. Two populations now agree that the shipped cut flags ~60% of human essays, so it is a
+  register shift, not one unlucky slice. The gate header now prints `fusion=` to make the state
+  visible before scoring.
+
 - `HUMAN_START` (env, default 0, recorded in meta) lets a second slice of a register take
   different humans, so a calibration bank cannot share rows with the eval slice. The essay test
   now asserts the offset picks the next eligible human.

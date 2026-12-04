@@ -229,7 +229,7 @@ runtime = detect_runtime()
 device = resolve_device(runtime)
 print(
     f"[gate] runtime={runtime.name} precision={runtime.precision}"
-    f" pad_to_max={runtime.pad_to_max} device={device}",
+    f" pad_to_max={runtime.pad_to_max} device={device} fusion={FUSION_DIR or 'raw'}",
     flush=True,
 )
 

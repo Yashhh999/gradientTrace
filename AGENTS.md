@@ -611,6 +611,13 @@ matched 0.9574. At the deployed 0.8810 cut the product catches every AI essay an
 human essays: unusable on this register. The fusion is worse than the bare detector even at its
 own best 1% cut (0.4067 against 0.5533), so this is not only a threshold problem - the 30
 stylometric features were fitted on news/reviews and move the wrong way on long formal prose.
+Bank replication (2026-12-04, `external_gate_essays_bank`, 150 different Ghostbuster humans and
+fresh AI rows, accidentally still fused because `FUSION_DIR` was exported from the previous cell):
+AUROC 0.9541, TPR@1% 0.4467, TPR@cut 1.0000 at `fpr@cut` 0.6200, pairwise 0.9733, matched 0.9539.
+The fused failure is therefore not an artifact of one human population: two disjoint banks both
+flag ~60% of human essays at the shipped cut. The raw-detector bank run is still owed, and the
+startup line now prints `fusion=` so the leak is visible.
+
 Register-aware operation is now the first product task: route essays to the bare detector with a
 cut fitted on a separate essay human bank (Ghostbuster holds more human essays than the 150 eval
 rows), or refit the head with essay-register rows. Do not quote the fused essay numbers as a

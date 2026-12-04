@@ -383,8 +383,11 @@ over DDP - iteration speed beats one slightly faster job.
   detector catches 44-55% of Qwen2.5-3B student essays at ~1% human FPR, but its probabilities are
   saturated there (mean human 0.9866), so a percentage is not a verdict on long text.
   `web/server.py` refuses a verdict above `CALIBRATED_MAX_WORDS` (default 200) for that reason.
-  Do not quote essay or article-length claims until `external_gate_news_long` is measured
-  (AGENTS 7.5).
+  On long news the bare detector still separates Qwen2.5-3B from CNN/DailyMail articles at
+  matched length (AUROC 1.0000), but the fusion is not length-stable: it flags 3.3% of complete
+  581-word human articles at its cut and 13.3% of 343-word prefixes of the same articles, so
+  article-length input gets no verdict. That TPR is in-distribution for the gate generator and is
+  not a claim about other families (AGENTS 7.5).
 - Humanized/paraphrased machine text remains the hard failure mode; the
   `test_humanized` slice exists to keep that honest, not to claim it is solved.
 

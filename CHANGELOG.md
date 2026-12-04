@@ -17,6 +17,12 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   rather than length. `pair_truncate` cuts each human/AI pair to the shorter side at a sentence
   boundary before scoring; requote from the truncated rerun only.
 
+- Truncated `news_long` run: matched at 343 words, the detector still separates Qwen2.5-3B news
+  from CNN/DailyMail news (raw AUROC 1.0000, TPR@1% 1.0000; fused 0.9998 / 0.9933), so length was
+  not carrying it. The fused FPR at 0.8810 is 5/150 on complete 581-word articles but 20/150 on
+  their 343-word prefixes: the deployed fusion is not length-stable, and article-length input
+  stays verdict-free behind the 200-word web cap.
+
 - Added the `news_long` register: CNN/DailyMail 3.0.0 test rows, CNN-only, `(CNN)` and copyright
   boilerplate stripped, prompts seeded from `highlights`, and a per-register `max_new_tokens=1200`
   because 640 would truncate every long article. The gate now supports label-less datasets, prefix

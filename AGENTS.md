@@ -639,14 +639,19 @@ the shipped news number is measured on ~40-word AG News and the fusion failed on
 if 600-word articles behave like essays, 0.8050 is a snippet artifact. Run it raw (own 1% cut) and
 fused (deployed cut) and quote both, or neither.
 
-The first run (2026-12-04) is a length confound, not a result: Qwen2.5-3B stopped at a mean 343
-words (median 341, range 158-563) against 581-word humans, and that gap alone produced AUROC
-1.0000 raw and 1.0000 fused. `pair_truncate` now cuts each human/AI pair to the shorter side at a
-sentence boundary before scoring, so a rerun is the only quotable TPR. The fused human side is
-still an FPR measurement: at the deployed 0.8810 cut it flagged 5/150 human articles (0.0333),
-against 0/150 raw at 0.9997, so the essay collapse is register-specific, not "long text" as a
-category. The generator also says "CNN" far less than the human articles do (8/150 against
-82/150); truncation does not remove that content cue, keep it in the caveat.
+The first run (2026-12-04) was a length confound: Qwen2.5-3B stopped at a mean 343 words (median
+341, range 158-563) against 581-word humans, and both paths read AUROC 1.0000. `pair_truncate`
+cuts each human/AI pair to the shorter side (mean 343 words) and the separation survives: raw
+AUROC 1.0000, TPR@1% 1.0000 at threshold 0.9997 with FPR 0.0000; fused AUROC 0.9998, TPR@1%
+0.9933 at FPR 0.0067, and at the deployed 0.8810 cut TPR 1.0000 with FPR 0.1333. The detector is
+not reading length: it separates this generator's news from CNN news at article length. That TPR
+is in-distribution (Qwen2.5-3B is the gate generator), so it says nothing about other families;
+quote it only next to the per-family table. The FPR is the product number and it is not
+length-stable: 5/150 (0.0333) on the complete 581-word articles against 20/150 (0.1333) on
+343-word prefixes of the same articles. Treat 3-13% as the range at the deployed cut for
+article-length input, keep the web cap at 200 words, and do not lift it until the fusion is
+refit with length as a feature. The generator also mentions "CNN" far less than the human
+articles do (8/150 against 82/150); matching length does not remove that content cue.
 
 Cost: ~150 x 417 words is ~63k generated words, one generation pass plus one scoring pass on a
 T4. Do not set `FUSION_DIR` for the first read: the stored cut is fitted on news/reviews, so an

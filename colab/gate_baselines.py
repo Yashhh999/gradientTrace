@@ -55,7 +55,6 @@ from transformers import (  # noqa: E402
     AutoModel,
     AutoModelForSequenceClassification,
     AutoTokenizer,
-    PreTrainedModel,
 )
 
 from gradienttrace.metrics import binary_detection_metrics  # noqa: E402
@@ -91,27 +90,40 @@ def ai_label_index(config, model_id):
     return ai[0], id2label
 
 
-class DesklibAIDetectionModel(PreTrainedModel):
+class DesklibAIDetectionModel(nn.Module):
     """Mean-pool + linear head, vendored from github.com/desklib/ai-text-detector (MIT).
 
     The checkpoint names this class in its config and ships no id2label, so
     AutoModelForSequenceClassification cannot load it; the official head is copied verbatim
-    rather than guessed, because a different pooling would silently change every score.
+    rather than guessed, because a different pooling would silently change every score. The
+    head mean-pools the last hidden state itself; the base model's pooler is unused and the
+    checkpoint carries no pooler tensors, so their absence is the only allowed mismatch.
     """
 
-    config_class = AutoConfig
-
     def __init__(self, config):
-        super().__init__(config)
+        super().__init__()
         self.model = AutoModel.from_config(config)
         self.classifier = nn.Linear(config.hidden_size, 1)
-        self.init_weights()
 
-    def forward(self, input_ids, attention_mask=None):
-        last = self.model(input_ids, attention_mask=attention_mask)[0]
+    def forward(self, input_ids, attention_mask=None, token_type_ids=None):
+        last = self.model(input_ids, attention_mask=attention_mask, token_type_ids=token_type_ids)[0]
         mask = attention_mask.unsqueeze(-1).expand(last.size()).float()
         pooled = (last * mask).sum(dim=1) / torch.clamp(mask.sum(dim=1), min=1e-9)
         return {"logits": self.classifier(pooled)}
+
+
+def load_desklib(device):
+    """Load the checkpoint by hand: newer transformers reject a custom PreTrainedModel head."""
+    from safetensors.torch import load_file
+
+    mid = "desklib/ai-text-detector-v1.01"
+    model = DesklibAIDetectionModel(AutoConfig.from_pretrained(mid))
+    state = load_file(hf_hub_download(mid, "model.safetensors"))
+    missing, unexpected = model.load_state_dict(state, strict=False)
+    missing = [key for key in missing if not key.startswith("model.pooler.")]
+    if missing or unexpected:
+        raise RuntimeError("checkpoint mismatch: missing=%s unexpected=%s" % (missing[:5], unexpected[:5]))
+    return model.to(device).eval()
 
 
 @torch.inference_mode()
@@ -178,8 +190,7 @@ def main():
         try:
             tok = AutoTokenizer.from_pretrained(mid)
             if mid in SIGMOID_MODELS:
-                cfg = AutoConfig.from_pretrained(mid)
-                model = DesklibAIDetectionModel.from_pretrained(mid, config=cfg).to(device).eval()
+                model = load_desklib(device)
             else:
                 model = AutoModelForSequenceClassification.from_pretrained(mid).to(device).eval()
         except Exception as exc:

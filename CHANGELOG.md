@@ -31,7 +31,7 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   sentence, treats 401/402/403 as fatal, and never pushes an empty cache.
 
 - The paid comparison is blocked, not broken: ZeroGPT still answers `403 Not enough credits` at
-  the preflight, and the dashboard would not issue a usable key, so no vendor row exists yet.
+  the preflight, and a funded key could not be obtained, so no vendor row exists yet.
   Added the free alternative instead: `desklib/ai-text-detector-v1.01` (MIT, RAID leaderboard
   leader, essay-heavy training) joins `gate_baselines.py`, whose head is vendored from the official
   repo because `AutoModelForSequenceClassification` cannot load it. `BASE_DEVICE` now picks CUDA

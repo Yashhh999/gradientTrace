@@ -956,21 +956,28 @@ printed, an override table covers checkpoints that ship generic `label_0/label_1
 sibling-checkpoint evidence recorded inline), and anything still unresolved is scored in both
 directions because AUROC flips to 1-a under a wrong assignment.
 
-Recorded 2026-11-04, pooled TPR@1% FPR / news / reviews, with pooled AUROC:
+Recorded 2026-11-04 (desklib added 2026-12-04), pooled TPR@1% FPR / news / reviews, with pooled
+AUROC:
 
 | detector | AUROC | TPR@1% | news | reviews |
 |---|---|---|---|---|
 | OpenAI roberta-large (2019) | 0.8220 | 0.0488 | 0.1400 | 0.0250 |
 | OpenAI roberta-base (2019) | 0.7891 | 0.0288 | 0.0500 | 0.0300 |
 | fakespot roberta-base | 0.8451 | 0.3200 | 0.3175 | 0.3950 |
+| desklib DeBERTa-v3-large (RAID-trained) | 0.8453 | 0.2737 | 0.0900 | 0.5050 |
 | tabularisai ModernBERT-base (RAID-trained) | 0.9386 | 0.3825 | **0.1800** | **0.6775** |
 | gradientTrace pilot | 0.9323 | 0.5887 | **0.7925** | 0.3650 |
 | shipped fusion (external bank) | **0.9422** | 0.5787 | **0.8050** | 0.3700 |
 
-- News is the clean comparison (no shared human source) and it is ours by ~4.5x on TPR@1%.
+- News is the clean comparison (no shared human source) and it is ours by ~4.5x on TPR@1%
+  against the best of the rest, and by ~9x against desklib (0.8050 vs 0.0900).
 - Reviews is lost to both tabularisai and fakespot. tabularisai trained on RAID, whose review
   corpus is Yelp — the gate's own human reviews — so its 0.6775 is inflated by source overlap, the
   same discount §7.5 applies to our reviews slice. Our weakness there is still real.
+- desklib's AUROC flatters it: 0.8453 lands between fakespot and tabularisai, but its low-FPR
+  tail is thin (pooled 0.2737, news 0.0900). Its reviews 0.5050 carries the same Yelp overlap as
+  tabularisai, so it is not a fair win there. Its sigmoid is also uncalibrated at 0.5 (mean human
+  0.437, 44% of humans above the cut): quote it at 1% FPR, never at its default verdict.
 - The 2019 OpenAI detector keeps a respectable AUROC (0.86 news) and collapses only in the low-FPR
   tail (TPR@1% 0.05): the same pattern the 150k builds showed internally. AUROC is never the
   operating metric.

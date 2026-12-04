@@ -31,12 +31,18 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   sentence, treats 401/402/403 as fatal, and never pushes an empty cache.
 
 - The paid comparison is blocked, not broken: ZeroGPT still answers `403 Not enough credits` at
-  the preflight, and a funded key could not be obtained, so no vendor row exists yet.
-  Added the free alternative instead: `desklib/ai-text-detector-v1.01` (MIT, RAID leaderboard
-  leader, mixed-domain RAID training) joins `gate_baselines.py`, whose head is vendored from the official
+  the preflight, and a funded key could not be obtained, so no vendor row exists yet. Added the
+  free alternative instead: `desklib/ai-text-detector-v1.01` (MIT, RAID leaderboard leader,
+  mixed-domain RAID training) joins `gate_baselines.py`, whose head is vendored from the official
   repo because `AutoModelForSequenceClassification` cannot load it. `BASE_DEVICE` now picks CUDA
-  when present. The checkpoint's 392 tensors are `model.*` plus a 1x1024 `classifier`, matching the
-  vendored class; its gate score is not run yet, so this entry quotes no number.
+  when present. The checkpoint's 392 tensors are `model.*` plus a 1x1024 `classifier`, matching
+  the vendored class; its gate score was not run at the time, so that entry quotes no number.
+
+- The desklib score the entry above was missing, same 1,600 rows: pooled AUROC 0.8453, TPR@1%
+  0.2737, news 0.0900, reviews 0.5050, mean human 0.4373 / AI 0.8563. It lands between fakespot
+  and tabularisai on AUROC but collapses in the tail; the reviews number carries the same Yelp
+  overlap as tabularisai, and its 0.5 cut flags 44% of humans, so only the 1% cut is quotable.
+  Our news lead is ~9x.
 
 ## 2026-12-03
 

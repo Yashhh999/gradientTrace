@@ -8,6 +8,7 @@ can run them:
              so a syntax error there is invisible to ``compileall`` and to the test suite.
 * shape    - a report carries the keys the docs quote, with finite numbers.
 * gate     - the report scored every row of the frozen gate, none missing, none extra.
+* registers- the essay half keeps the dataset's AI labels out and enforces the word bounds.
 * fixture  - the committed copy in ``tests/data`` still matches the saved report.
 * quoted   - the numbers AGENTS.md quotes are the numbers in the report.
 * cut    - the fixed-threshold helper behind ``tpr_at_cut``, checked against a
@@ -368,6 +369,74 @@ def test_the_generator_is_a_knob():
     assert 'os.environ.get("GEN_MODEL"' in src, "GEN_MODEL is pinned to one family"
     assert "Qwen/Qwen2.5-3B-Instruct" in src, "the published default must stay the default"
 
+def test_the_essay_register_filters_the_human_half():
+    """The essay half is a different population: label, length and field must be explicit.
+
+    Extraction plays the part of an import: the cell builds a GPU on import, so the function is
+    pulled out and handed fakes. A missing `human_label` would file the dataset's GPT rows as
+    human, and every later TPR on that slice would mean nothing.
+    """
+    import types
+
+    cell = ROOT / "colab" / "external_gate.py"
+    tree = ast.parse(cell.read_text(encoding="utf-8"))
+    fn = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "load_humans"]
+    assert len(fn) == 1, "load_humans is gone or was renamed"
+
+    names = ["claude", "gpt", "human"]
+    rows = [
+        {"label": 1, "text": "AI " * 300},              # the wrong half, excluded by label
+        {"label": 2, "text": "Human short " * 30},      # under min_words
+        {"label": 2, "text": "Human " * 260 + "end"},   # 261 words, kept
+        {"label": 2, "text": "Human long " * 400},      # over max_words
+        {"label": 2, "text": "Alt " * 260},             # 260 words, kept
+    ]
+
+    class FakeDataset:
+        def __init__(self):
+            self.features = {"label": types.SimpleNamespace(names=names)}
+
+        def __iter__(self):
+            return iter(rows)
+
+    fake = types.ModuleType("datasets")
+    fake.load_dataset = lambda *args, **kwargs: FakeDataset()
+    saved = sys.modules.get("datasets")
+    sys.modules["datasets"] = fake
+    try:
+        specs = {
+            "essays": {
+                "dataset": "fake/essays",
+                "split": "train",
+                "text_field": "text",
+                "human_label": "human",
+                "min_words": 200,
+                "max_words": 300,
+                "system": "s",
+                "instruction": "{words} {snippet}",
+            }
+        }
+        namespace = {
+            "GENRES": specs,
+            "REGISTERS": ("essays",),
+            "N_PER_GENRE": 150,
+            "SNIPPET_CHARS": 200,
+            "norm_text": lambda text: " ".join(text.split()),
+            "make_snippet": lambda text, limit: text[:limit],
+        }
+        exec(compile(ast.Module(body=fn, type_ignores=[]), str(cell), "exec"), namespace)
+        humans = namespace["load_humans"]()
+    finally:
+        if saved is None:
+            sys.modules.pop("datasets", None)
+        else:
+            sys.modules["datasets"] = saved
+
+    assert [h["id"] for h in humans] == ["essays-0000", "essays-0001"], humans
+    assert [h["human_words"] for h in humans] == [261, 260], humans
+    assert all(h["label"] == 0 and h["generator"] == "human" for h in humans)
+    assert all(h["source"] == "fake/essays" for h in humans)
+
 def test_a_frozen_gate_cannot_be_relabelled_by_gen_model():
     """GEN_MODEL alone once rewrote the meta on Qwen text and reported it as Mistral."""
     cell = ROOT / "colab" / "external_gate.py"
@@ -490,6 +559,7 @@ def main(argv=None):
     test_the_fused_branch_runs_without_the_model,
     test_a_second_attack_slice_does_not_overwrite_the_first,
     test_the_generator_is_a_knob,
+    test_the_essay_register_filters_the_human_half,
     test_merge_attack_history_keeps_every_slice,
     test_the_gate_still_generates_the_ai_half,
     test_require_ai_refuses_a_report_without_ai_rows,

@@ -11,6 +11,15 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-04
 
+- Added the essay register. `REGISTERS` (default `news,reviews`) selects which `GENRES` entries the
+  gate builds and scores, and it refuses to run under `external_gate_v1`, so the frozen v1
+  population is unchanged. The new register borrows its human half from
+  `polsci/ghostbuster-essay-cleaned` (CC BY 3.0, student essays, `human` label, 250-650 words,
+  mean 417 on the first 150) and generates the AI half with the same held-out `GEN_MODEL` on each
+  essay's opening line at that row's own length. Essays are the register the commercial detectors
+  sell into; news and reviews are not. No number moved: this records the instrument, not a result.
+  AGENTS 7.5 has the run recipe and the licence trade against PERSUADE.
+
 - First paraphrase-attack measurement, from the 2026-12-03 Kaggle run that built
   `external_gate_v1_paraphrase.jsonl` (800 rows, Qwen2.5-3B edit pass on the gate's own AI rows)
   and scored it in the same gate run. At the shipped 0.8810 cut: pooled `tpr@cut` 0.6162 against

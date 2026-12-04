@@ -564,6 +564,39 @@ carry that bad label until a default gate run rewrites the meta. The lesson gene
 knob is only wired when the cell proves it took — print the value and assert on a constant the
 source must contain before the expensive branch starts.
 
+**Essay register (2026-12-04).** The gate has only ever measured news and reviews, neither of
+which is the register the commercial detectors sell into. The cell now builds a third register
+behind two knobs and its own frozen file:
+
+    REGISTERS=essays GATE_NAME=external_gate_essays N_PER_GENRE=150
+
+`REGISTERS` selects which `GENRES` entries are loaded, generated and scored; the default stays
+`news,reviews`. Any other value refuses to run under `external_gate_v1` (a `SystemExit` names the
+fix), because the frozen v1 population is the comparison every later model is scored on and must
+not change while keeping its name. `external_gate_v1.jsonl` is byte-identical after this change;
+no v1 number moves.
+
+Human half: `polsci/ghostbuster-essay-cleaned` (CC BY 3.0), the `human` ClassLabel rows, filtered
+to 250-650 words. The first 150 average 417 words. AI half: `GEN_MODEL` writes an essay on the
+row's own opening line at the row's own length, so the generator stays held out as in the other
+registers. The opening line is the assignment, so both halves argue the same thesis; it is not
+copied verbatim (the prompt says take up the position), but the shared prompt is a limitation to
+name, not a detail to hide.
+
+PERSUADE 2.0 would be the better-known corpus and carries real assignment prompts, but its
+licence is CC BY-NC-SA and this repo publishes its frozen rows; Ghostbuster is CC BY 3.0, and the
+meta writes its attribution under `attribution`. The trade is the missing assignment text, hence
+the opening-line prompt.
+
+Cost: ~150 x 417 words is ~63k generated words, one generation pass plus one scoring pass on a
+T4. Do not set `FUSION_DIR` for the first read: the stored cut is fitted on news/reviews, so an
+essay run is scored raw at its own pooled human 1%-FPR quantile, which is the comparable number.
+A fused essay run is a separate question (does the deployed cut transfer?) and should be run and
+reported as such, not mixed into the raw table.
+
+`colab/gate_head2head.py` reads the same `GATE_NAME`, so a vendor comparison on essays is one env
+value away once the slice exists.
+
 A fresh Kaggle cell should clone, then guard on the source it fetched before it spends a GPU:
 ```pythonsrc = open(os.path.join(DST, "colab", "external_gate.py"), encoding="utf-8").read()if "operating_threshold" not in src:    raise SystemExit("the clone predates the harness fixes; push first")exec(compile(src, "external_gate.py", "exec"), {"__name__": "__main__"})```
 Recorded baseline (`external_gate_v1_report_v1.json`, 2026-10-31):

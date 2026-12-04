@@ -84,6 +84,22 @@ def test_parse_zerogpt_rejects_out_of_range():
         raise AssertionError(f"accepted a bad ZeroGPT payload: {payload}")
 
 
+def test_zerogpt_credit_refusal_is_not_a_score():
+    payload = {"success": False, "code": 403, "message": "Not enough credits", "data": None}
+    try:
+        gh.parse_zerogpt(payload)
+    except gh.ProviderError as exc:
+        assert exc.code == 403
+        assert "credits" in exc.message
+    else:
+        raise AssertionError("an empty balance was read as a prediction")
+
+
+def test_a_successful_envelope_still_parses():
+    score, _ = gh.parse_zerogpt({"success": True, "code": 200, "data": {"fakePercentage": 12.5}})
+    assert abs(score - 0.125) < 1e-12
+
+
 def test_default_flags():
     assert gh.default_flag("gptzero", {"classification": "HUMAN_ONLY"}) is False
     assert gh.default_flag("gptzero", {"classification": "MIXED"}) is True
@@ -205,6 +221,8 @@ def test_cell_is_a_paste_cell_not_an_import_side_effect():
     assert 'os.environ.get("H2H_MOCK", "0") == "1"' in source
     assert 'os.environ.get("H2H_LIMIT_PER_GENRE", "0")' in source
     assert "MOCK or not PUSH" in source
+    assert "preflight(provider, keys[provider])" in source
+    assert "FATAL_CODES" in source
 
 
 def main():

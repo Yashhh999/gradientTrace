@@ -35,6 +35,27 @@ ENDPOINTS = {
     "zerogpt": "https://api.zerogpt.com/api/detect/detectText",
 }
 KEY_ENV = {"gptzero": "GPTZERO_API_KEY", "zerogpt": "ZEROGPT_API_KEY"}
+FATAL_CODES = {401, 402, 403}
+PROBE_TEXT = "This one sentence exists only to check that the detector API answers and is funded."
+
+
+class ProviderError(RuntimeError):
+    """A refusal the provider wrapped in HTTP 200: ZeroGPT reports an empty balance this way."""
+
+    def __init__(self, provider, code, message):
+        self.provider = provider
+        self.code = code
+        self.message = message
+        super().__init__(f"{provider} error {code}: {message}")
+
+
+def check_envelope(provider, payload):
+    """Raise before parsing when the body is an error, so a refusal is never read as a score."""
+    if not isinstance(payload, dict):
+        return
+    code = payload.get("code")
+    if payload.get("success") is False or (isinstance(code, int) and code >= 400):
+        raise ProviderError(provider, code, str(payload.get("message") or "")[:200])
 
 T0 = time.time()
 
@@ -60,6 +81,7 @@ def _body(provider, text):
 
 def parse_gptzero(payload):
     """(P(AI) in 0..1, metadata). GPTZero splits the doc; the first document is the whole text."""
+    check_envelope("gptzero", payload)
     documents = payload.get("documents") or []
     doc = documents[0] if documents else payload
     probs = doc.get("class_probabilities") or payload.get("class_probabilities") or {}
@@ -75,6 +97,7 @@ def parse_gptzero(payload):
 
 def parse_zerogpt(payload):
     """(P(AI) in 0..1, metadata). ZeroGPT reports fakePercentage as a 0-100 share."""
+    check_envelope("zerogpt", payload)
     data = payload.get("data") or {}
     pct = data.get("fakePercentage", payload.get("fakePercentage"))
     if pct is None:
@@ -156,6 +179,18 @@ def score_text(provider, key, text):
     else:
         score, meta = parse_zerogpt(payload)
     return score, meta, default_flag(provider, meta)
+
+
+def preflight(provider, key):
+    """One cheap sentence first: an unfunded account must fail here, not 1,600 times."""
+    try:
+        score, _, _ = score_text(provider, key, PROBE_TEXT)
+    except ProviderError as exc:
+        raise SystemExit(
+            f"[h2h] {provider} refused a one-sentence probe ({exc.code}: {exc.message}). "
+            "Check the key and the account balance; nothing was scored or billed."
+        ) from exc
+    log(f"{provider}: preflight ok (probe score {score:.3f})")
 
 
 def load_gate_rows():
@@ -446,12 +481,29 @@ def main():
         scored = {record["id"]: record for record in cached}
         missing = [row for row in rows if row["id"] not in scored]
         log(f"{provider}: {len(scored)} cached, {len(missing)} to call")
+        if missing and not MOCK:
+            preflight(provider, keys[provider])
         failures = 0
         for index, row in enumerate(missing, start=1):
             try:
                 score, meta, flag = score_text(provider, keys[provider], row["text"])
             except SystemExit:
                 raise
+            except ProviderError as exc:
+                fatal = (
+                    exc.code in FATAL_CODES
+                    or "credit" in exc.message.lower()
+                    or "balance" in exc.message.lower()
+                )
+                if fatal:
+                    raise SystemExit(
+                        f"[h2h] {provider} refused the call ({exc.code}: {exc.message}). "
+                        "Fix the account or key, then re-run: scored rows are cached and never "
+                        "billed twice. The 100-row pilot is about $0.30 at ZeroGPT's $0.042/1k list."
+                    ) from exc
+                failures += 1
+                log(f"{provider}: row {row['id']} refused ({exc.code}: {exc.message})")
+                continue
             except Exception as exc:
                 failures += 1
                 log(f"{provider}: row {row['id']} failed ({type(exc).__name__}: {str(exc)[:160]})")
@@ -465,12 +517,13 @@ def main():
                 "flag": flag,
                 "meta": meta,
             }
-            if index % 25 == 0 or index == len(missing):
+            if scored and (index % 25 == 0 or index == len(missing)):
                 save_cache(provider, list(scored.values()))
                 if not MOCK:
                     push_file(cache_path(provider))
             time.sleep(SLEEP_SECONDS if not MOCK else 0.0)
-        save_cache(provider, list(scored.values()))
+        if scored:
+            save_cache(provider, list(scored.values()))
         results[provider] = list(scored.values())
         summary = summarise(rows, results[provider])
         log(f"{provider}: scored {summary['n_scored']}/{summary['n_rows']} ({summary['n_failed']} failed)")

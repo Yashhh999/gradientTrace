@@ -25,7 +25,10 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   and are scored at each provider's 1% human-FPR point, pooled and per register, beside its default
   decision and, when the sample ids match, our gate report. Rows cache to the Hub every 25 calls so
   a killed run resumes; `H2H_MOCK=1` exercises the whole loop without keys or money. No detector
-  was loaded and no number moved; the first live run is what will fill the market table.
+  was loaded and no number moved; the first live run is what will fill the market table. That
+  first attempt found the refusal path: an unfunded ZeroGPT account answers HTTP 200 with
+  `{"success": false, "code": 403, "message": "Not enough credits"}`, so the cell now probes one
+  sentence, treats 401/402/403 as fatal, and never pushes an empty cache.
 
 ## 2026-12-03
 

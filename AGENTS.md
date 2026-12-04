@@ -1069,6 +1069,10 @@ system's own 1% human-FPR point, pooled and per register, beside the provider's 
 - The provider's own verdict is stored per row (`document_classification != HUMAN_ONLY`;
   `isHuman == False`) and reported as `default_decision`, because the number a user sees is the
   product's flag, not its probability.
+- A refusal can arrive as HTTP 200: an unfunded ZeroGPT account answers
+  `{"success": false, "code": 403, "message": "Not enough credits"}`. The cell checks the
+  envelope before parsing, spends one probe sentence before the bulk, and stops on 401/402/403
+  instead of counting 1,600 row failures as data.
 - Rows are cached to `$H2H_NAME_<provider>.jsonl` on the Hub after every 25 calls and skipped on
   re-run, so a killed or rate-limited run resumes instead of paying twice. The frozen gate is
   103k words: about $4.30 on ZeroGPT's $0.042/1k list, credits on GPTZero.

@@ -595,11 +595,13 @@ resolves), pairwise accuracy 0.9933, matched AUROC 0.9819. Length does not expla
 register sits between the two registers the gate already had: news 0.8050, essays 0.5533, reviews
 0.3700 (raw news+reviews pooled 0.5887).
 
-The scale is the finding, not just the tail: 149 of 150 human essays score above 0.5 (`fpr@0.5`
-0.9933), so the detector is saturated on formal student prose and the 1% cut sits at 0.9998, the
-top of the sigmoid. A product that called everything above 0.5 AI would flag almost every human
-essay; the deployed fused cut (0.8810) has not been scored on this slice, so no fused essay claim
-exists yet. Quote the 1% number and never the 0.5 verdict.
+The scale is the finding, not just the tail: mean human 0.9866 against mean AI 0.9998, and 149 of
+150 human essays sit above 0.5 (`fpr@0.5` 0.9933), so the detector is saturated on formal student
+prose and its 1% cut is 0.9998, the top of the sigmoid. The separation still exists, but lives in
+the last percentile: at 5% FPR the same scores catch 0.9267 (threshold 0.99974). A product that
+called everything above 0.5 AI would flag almost every human essay, and the deployed fused cut
+(0.8810) has not been scored on this slice, so no fused essay claim exists yet. Quote the 1%
+number, pair it with the 5% one, and never the 0.5 verdict.
 
 Cost: ~150 x 417 words is ~63k generated words, one generation pass plus one scoring pass on a
 T4. Do not set `FUSION_DIR` for the first read: the stored cut is fitted on news/reviews, so an

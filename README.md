@@ -13,6 +13,27 @@ Compatibility: `transformers` 4.44+ and 5.x (Trainer/TrainingArguments differenc
 are detected at runtime). The full pipeline is smoke-tested end to end on
 transformers 5.22 / torch 2.15; CUDA and TPU runs use the same code path.
 
+## Shipped release
+
+The canonical weights are on the Hub at
+[Yashhh999/gradientTrace](https://huggingface.co/Yashhh999/gradientTrace): v2-pilot (ailow mix,
+50k examples, 607 steps) at the repository root, the deployed stylometric fusion at
+`fusions/stylo-ext` (cut 0.8810), the length-aware refit at `fusions/stylo-len-v3`, every frozen
+gate file and report behind the model card's benchmark tables, and the v1 checkpoint on the
+`v1` branch.
+
+```python
+from gradienttrace.hybrid import HybridScorer
+
+scorer = HybridScorer(
+    "Yashhh999/gradientTrace",
+    "Yashhh999/gradientTrace/fusions/stylo-ext",
+)
+print(f"{scorer.score(['Paste one passage here.'])['fused'][0] * 100:.2f}%")
+```
+
+Training pushes to `Yashhh999/gradientTrace-train` (`hub.model_id`), so a retrain cannot
+overwrite the release. `python web/server.py` serves the same scorer locally.
 ## Why the data, not the model size, decides success
 
 Robustness to unseen generators and paraphrasing comes from four things, all enforced here:
@@ -90,7 +111,7 @@ python -m gradienttrace.evaluate --model runs/gradientTrace --config configs/bas
 # Runtime: GPU (T4/L4/A100) or TPU v5e-1.
 # Colab Secrets: HF_TOKEN (write scope) required for Hub checkpoints; WANDB_API_KEY optional.
 RUN = "smoke"                        # "smoke" (~10 min sanity) | "full" (real training)
-HUB_ID = "Yashhh999/gradientTrace"   # HF model repo to receive checkpoints
+HUB_ID = "Yashhh999/gradientTrace-train"  # checkpoints, not the release repo (see below)
 PUSH_SMOKE = False                   # also push the smoke model to "<HUB_ID>-smoke"
 MAX_STEPS = 600                      # full run: stop after this many optimizer steps per session
                                      # (~2.5-3 h on v5e-1; RESUME keeps counting from the checkpoint)

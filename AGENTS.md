@@ -321,7 +321,8 @@ All configs share the model/schedule; only data and Hub targets differ.
 | news pairs | — | `data/local.jsonl` from `build_news.py` | same |
 | held-out domain | — | poetry | poetry |
 | output dir | `runs/gradientTrace` | `runs/gradientTrace-v2` | `runs/gradientTrace-v2-pilot` |
-| Hub repo | `Yashhh999/gradientTrace` | `…-v2` | `…-v2-pilot` |
+| Hub repo | `Yashhh999/gradientTrace` (v1, frozen on the `v1` branch) | `…-v2` | `…-v2-pilot` |
+| training target since 2026-12-05 | `…-train` | `…-train` | `…-train` |
 | early stopping | patience 0 | 0 | 0 |
 | length match | — | false | false |
 
@@ -1261,7 +1262,7 @@ step-time spikes at checkpoint saves.
 
 | repo | contents |
 |---|---|
-| `Yashhh999/gradientTrace` | v1 model at root + `checkpoint-5607/`, `last-checkpoint/`, `eval_report.json`, `data_manifest.json`, README, `external_gate_v1.jsonl`, `external_gate_v1_meta.json`, every gate report (`_v1`, `_v2-pilot`, `_v2-pilot-fix`, `_v2-pilot-news`, `_v2-pilot-ccnews`, `_v2-pilot-short`, `_v2-pilot-short2`, `_v2-pilot-longhuman`, `_v2-pilot-longhuman2`, `_v2-pilot-ailow`, `_v2-full`, `_v2-1ep`, `_v2-150k607`, `_v2-ailow10`), `v2/raid_v2.jsonl`, `v2/raid_v2_meta.json`, `v2/news_pairs.jsonl`, `v2/news_pairs_meta.json` |
+| `Yashhh999/gradientTrace` | **the canonical release** (2026-12-05): v2-pilot weights at root (`model.safetensors`, config, tokenizer), `fusions/stylo-ext` (deployed, cut 0.8810) and `fusions/stylo-len-v3`, the full benchmark card, every gate file and report (`_v1` … `_v2-ailow10`, plus the family, long-news, essay and paraphrase runs), `v2/raid_v2.jsonl`, `v2/news_pairs.jsonl`; the v1 model, `checkpoint-5607/` and `last-checkpoint/` live on the `v1` branch |
 | `Yashhh999/gradientTrace-v2` | 150k / 3 epochs (5,265 steps) — fails the gate |
 | `Yashhh999/gradientTrace-v2-1ep` | 150k / 1 epoch (1,755 steps) — fails the gate |
 | `Yashhh999/gradientTrace-v2-150k607` | 150k at the pilot's 607 steps — fails the gate |
@@ -1269,14 +1270,20 @@ step-time spikes at checkpoint saves.
 | `Yashhh999/gradientTrace-v2-pilot` | **the release model** (ailow: 50k / 607 steps) |
 | `Yashhh999/gradientTrace-smoke` | smoke pushes only |
 
-`Yashhh999/gradientTrace` and `-v2-pilot` are public (checked 2026-11-01); `-v2` is private
+`Yashhh999/gradientTrace` and `-v2-pilot` are public (checked 2026-12-05); `-v2` is private
 (anonymous 401). The cells still authenticate for writes. A training run pushes the best
-model, `eval_report.json`, `data_manifest.json`, and a generated model card. With
+model, `eval_report.json`, `data_manifest.json`, and a generated model card to `…-train`; it must
+never target the release repo, whose root holds the shipped weights and the hand-written card. With
 `checkpoint_strategy: checkpoint`, each save replaces `last-checkpoint/` (optimizer + scheduler
 state, ~4.4–5 GB per push).
 
-**The accepted fusion is on the Hub** at `Yashhh999/gradientTrace-v2-pilot/fusions/stylo-ext`, published on 2026-12-03
-and verified byte-identical to `hybrid_fusion_external/`.
+**The accepted fusion is on the Hub** at `Yashhh999/gradientTrace/fusions/stylo-ext` (also at
+`Yashhh999/gradientTrace-v2-pilot/fusions/stylo-ext`), verified byte-identical to
+`hybrid_fusion_external/`; `HybridScorer` accepts that Hub path directly as of `0b5f381`.
+
+`MODEL_CARD.md` at the repo root is the source of the Hub README: edit it there, then upload it
+(`HfApi().upload_file(path_or_fileobj='MODEL_CARD.md', path_in_repo='README.md', ...)`). The
+benchmark tables in it must come from the frozen report files, not from a fresh local run.
 
 The local fit is still gitignored, and `colab/ship_fusion.py` still validates an artifact before
 it uploads it (feature names against coefficient widths, bank row counts, 0/1 labels, a
@@ -1382,8 +1389,9 @@ gates, the four 150k gates, and each diagnosis — is in `CHANGELOG.md`.
   the release model and its fusion: 22.2 GB of smoke checkpoints, a duplicate snapshot, the
   Qwen generator, and the baseline detectors were deleted; the model still loads offline.
 
-- **Release model:** `Yashhh999/gradientTrace-v2-pilot` (ailow mix: 50k samples, 1 epoch, 607
-  steps). Gate: news 0.9487 / TPR@1% 0.7925 / FPR@0.5 0.2475, human mean 0.2623; reviews
+- **Release model:** `Yashhh999/gradientTrace` (v2-pilot weights at root; the original upload
+  stays at `Yashhh999/gradientTrace-v2-pilot`). Ailow mix: 50k samples, 1 epoch, 607
+  steps. Gate: news 0.9487 / TPR@1% 0.7925 / FPR@0.5 0.2475, human mean 0.2623; reviews
   0.9360 / 0.3650 / 0.1375; pooled 0.9323 / 0.5887 / 0.1925. It is the only build that clears all
   four bars.
 - **The 150k data-mix search is closed.** Four gates (5,265 / 1,755 / 607 steps at the v2 mix,

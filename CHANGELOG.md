@@ -11,6 +11,17 @@ AGENTS.md, AGENTS.md is right and this one is stale.
 
 ## 2026-12-05
 
+- **Release shipped (2026-12-05).** `Yashhh999/gradientTrace` is now the canonical public
+  release: the v2-pilot weights, config, tokenizer, manifest and eval report were copied
+  server-side to the repository root (`model.safetensors` LFS sha `dd6c0c21…`, byte-identical to
+  `-v2-pilot`), both fusions to `fusions/stylo-ext` and `fusions/stylo-len-v3`, the duplicate
+  `v2-pilot/` subtree and the stale `eval_partial.json` deleted, and the card rewritten with the
+  full benchmark tables (short gate, held-out families, essays, article length, paraphrase, the v3
+  refit). The v1 checkpoint stays on the `v1` branch. `HybridScorer` now resolves a Hub path for
+  `fusion_dir` (`0b5f381`), so the card's quickstart runs as pasted: verified by loading the
+  release and scoring a passage (fused 0.8028 at detector 0.9598) plus resolving both fusion
+  directories from the Hub. Training now pushes to `Yashhh999/gradientTrace-train`, so a retrain
+  cannot overwrite the release; `MODEL_CARD.md` in git is the source of the Hub README.
 - Length-aware fusion refit (`fusions/stylo-len-v3`): 32 static columns (`log_words` appended),
   the 300 essay rows pooled with the 1,600 v1 rows, StratifiedGroupKFold on the prompt pairs. At its
   own 1% cut (0.9647) human essays and the 150 held-out human articles both score 0.000 FPR, but news TPR

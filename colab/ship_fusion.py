@@ -19,7 +19,7 @@ import tempfile
 import numpy as np
 
 FUSION_DIR = os.environ.get("FUSION_DIR", "hybrid_fusion_external")
-REPO_ID = os.environ.get("REPO_ID", "Yashhh999/gradientTrace-v2-pilot")
+REPO_ID = os.environ.get("REPO_ID", "Yashhh999/gradientTrace")
 SUBFOLDER = os.environ.get("SUBFOLDER", "fusions/stylo-ext")
 PUSH = os.environ.get("PUSH", "1") not in ("", "0", "false", "False")
 

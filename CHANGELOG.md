@@ -17,7 +17,8 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   `-v2-pilot`), both fusions to `fusions/stylo-ext` and `fusions/stylo-len-v3`, the duplicate
   `v2-pilot/` subtree and the stale `eval_partial.json` deleted, and the card rewritten with the
   full benchmark tables (short gate, held-out families, essays, article length, paraphrase, the v3
-  refit). The v1 checkpoint stays on the `v1` branch. `HybridScorer` now resolves a Hub path for
+  refit). The v1 checkpoint, its `last-checkpoint/` and the tensorboard `runs/` moved off `main`
+  and live on the `v1` branch, so the release root holds one model and one meaning. `HybridScorer` now resolves a Hub path for
   `fusion_dir` (`0b5f381`), so the card's quickstart runs as pasted: verified by loading the
   release and scoring a passage (fused 0.8028 at detector 0.9598) plus resolving both fusion
   directories from the Hub. Training now pushes to `Yashhh999/gradientTrace-train`, so a retrain

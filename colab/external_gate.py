@@ -691,8 +691,10 @@ def score_fused(samples, batch_size):
     """
     global _scorer
     if _scorer is None:
-        # Same window policy as training and as the raw path: text longer than max_length
-        # is scored in contiguous windows instead of on its opening tokens alone.
+        # Window policy differs from the raw path: the fused scorer chunks text longer than
+        # max_length, while predict_probs scores the opening tokens alone. Short registers fit
+        # one window so they are identical; article-length input is not. Quote the fused path
+        # for deployment, and chunk a raw article-length gate before quoting TPR@1%.
         _scorer = HybridScorer(
             MODEL_ID, FUSION_DIR, device=device, batch_size=batch_size,
             detector=(detector, det_tok), max_length=max_length, chunk=True,

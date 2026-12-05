@@ -344,6 +344,33 @@ def save_fusion(directory: str, fusion: Fusion, embeddings, labels, groups, dete
     )
 
 
+def resolve_fusion_dir(fusion_dir: str) -> str:
+    """Return a local directory holding fusion.json and bank.npz.
+
+    Accepts either a local directory or a Hub path such as
+    "Yashhh999/gradientTrace/fusions/stylo-ext" (the repository root also works).
+    A Hub path is downloaded into the Hub cache once, so a copy-pasted quickstart
+    runs without a manual snapshot_download.
+    """
+    import os
+
+    if os.path.isfile(os.path.join(fusion_dir, "fusion.json")):
+        return fusion_dir
+    parts = fusion_dir.split("/")
+    if len(parts) < 2:
+        raise FileNotFoundError(
+            f"{fusion_dir} is neither a directory containing fusion.json nor a Hub path"
+        )
+    from huggingface_hub import hf_hub_download
+
+    repo_id, sub = "/".join(parts[:2]), "/".join(parts[2:])
+    paths = [
+        hf_hub_download(repo_id, f"{sub}/{name}" if sub else name, repo_type="model")
+        for name in ("fusion.json", "bank.npz")
+    ]
+    return os.path.dirname(paths[0])
+
+
 class HybridScorer:
     """Scores raw text: detector logit + stylometry + k-NN geometry against a labelled bank."""
 
@@ -355,6 +382,7 @@ class HybridScorer:
 
         from gradienttrace.evaluate import load_model_and_tokenizer
 
+        fusion_dir = resolve_fusion_dir(fusion_dir)
         blob = json.load(open(os.path.join(fusion_dir, "fusion.json"), encoding="utf-8"))
         self.fusion = Fusion.from_json(blob["fusion"])
         self.detector_id = blob["detector"]

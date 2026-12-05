@@ -13,6 +13,7 @@ from gradienttrace.hybrid import (
     VECTOR_NAMES,
     Fusion,
     assemble,
+    resolve_fusion_dir,
     build_static,
     columns_for,
     oof_fusion,
@@ -96,6 +97,21 @@ def test_length_is_an_explicit_feature():
     assert long["log_words"] - short["log_words"] > 1.0, "length barely moved"
     assert all(np.isfinite(list(long.values()))), "non-finite feature"
     assert list(stylometry(""))[-1] == "log_words", "length must stay the last column"
+
+def test_fusion_dir_accepts_local_directory():
+    import os
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(os.path.join(tmp, "fusion.json"), "w", encoding="utf-8") as fh:
+            fh.write("{}")
+        assert resolve_fusion_dir(tmp) == tmp
+    try:
+        resolve_fusion_dir("not-a-hub-path")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("a bare name must not be read as a Hub path")
 
 def test_grouped_oof_accepts_pair_groups():
     rng = np.random.default_rng(0)

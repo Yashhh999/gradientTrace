@@ -21,6 +21,13 @@ AGENTS.md, AGENTS.md is right and this one is stale.
   not at its own cut (0.19 / 0.00). Verdict: no matched-FPR win; `stylo-ext` stays the default and
   the 200-word web cap stays. The detector pass is cached in `hybrid_fusion_v3/scores.json`, so a
   variant refit costs seconds; `colab/fusion_variants.py` reproduces the table.
+- Held-out family at article length (`external_gate_news_long_mistral_7b`, Mistral-7B-Instruct-v0.3,
+  150 CNN/DailyMail pairs): single-window raw AUROC 1.0000, pairwise 150/150, TPR@1% 1.0000, 86.0%
+  human FPR at 0.5. Fused stylo-ext over the same frozen rows (chunked, re-scored locally): AUROC
+  0.9994, TPR@1% 0.9867, 99.3% TPR / 3.3% FPR at 0.8810, 98.7% / 1.3% at its own cut 0.9233. Long-
+  form family generalisation is real; the 3.3% spends three times the FPR budget, so the 200-word
+  cap stays. The gate's raw path truncates at one window while the fused path chunks; the comment in
+  `score_fused` claiming a shared window policy is corrected (short registers are unaffected).
 
 ## 2026-12-04
 

@@ -389,6 +389,13 @@ over DDP - iteration speed beats one slightly faster job.
   article-length input gets no verdict. That TPR is in-distribution for the gate generator and is
   not a claim about other families (AGENTS 7.5).
 
+- A held-out family does not hide at article length. Mistral-7B-Instruct-v0.3 (unseen) against the
+  same 150 CNN/DailyMail articles: the raw detector ranks at AUROC 1.0000 with TPR@1% 1.0000 on one
+  512-token window, and the deployed fusion catches 99.3% of its articles at 0.8810 for 3.3% human
+  FPR (chunked, AUROC 0.9994). Detection generalises; calibration does not. 3.3% is three times the
+  1% budget and the raw score saturates there (86% of human articles flagged at 0.5), so the
+  200-word cap still applies.
+
 - A length-aware refit did not rescue article-length detection. `fusions/stylo-len-v3` adds
   `log_words` and pools the 300-row essay bank into the fit (grouped 5-fold by prompt pair). At its
   own 1% cut (0.9647) it flags 0.0% of human essays and 0.0% of the 150 held-out human articles

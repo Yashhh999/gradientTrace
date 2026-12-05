@@ -819,6 +819,19 @@ detection win. A `det x log_words` interaction (`v3b`) recovers article-length T
 long-news AUROC 0.9991). The default stays `stylo-ext` and the 200-word cap stays; the artifact is
 published for the record, not for deployment.
 
+Held-out family at article length (2026-12-05): `external_gate_news_long_mistral_7b` (Mistral-7B-
+Instruct-v0.3, 150 CNN/DailyMail pairs, `pair_truncate`) asks whether long-form detection
+generalises past the gate generator. It does, in ranking: the raw detector is AUROC 1.0000,
+pairwise 150/150, TPR@1% 1.0000 at its own 0.9997 cut. It is also saturated — 86.0% of human
+articles are flagged at 0.5 — so the raw probability is not a verdict at that length. The deployed
+fusion over the same frozen rows (chunked `HybridScorer`, measured locally) is AUROC 0.9994, TPR@1%
+0.9867, 99.3% TPR / 3.3% FPR at 0.8810, 98.7% / 1.3% at its own 1% cut (0.9233): long machine news
+is caught, but at three times the 1% budget, so the 200-word web cap stays. Window caveat: the
+gate's raw path calls `predict_probs`, which scores the opening `max_length` tokens, while the fused
+path chunks; short registers fit one window so they are unaffected, but raw and fused article-length
+numbers describe different windows. `score_fused`'s comment claiming a shared policy is corrected; a
+raw article-length gate should chunk before quoting TPR@1%.
+
 The cell aborts when `MODEL_ID` is still `GATE_REPO` while `MODEL_LABEL` is not `v1`: on
 2026-11-01 a `v2-pilot-short2` run left `MODEL_ID` at the default and silently re-scored v1
 (its report reproduced the v1 baseline exactly, with `"model": "Yashhh999/gradientTrace"`).
